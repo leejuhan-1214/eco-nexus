@@ -1,5 +1,6 @@
 """Package a portable WebGL version of the C++ terrain into a single HTML file."""
 import argparse
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -65,9 +66,12 @@ def main():
     for key, data in (("CELLS", cells), ("MESH", mesh)):
         payload = json.dumps(data, separators=(",", ":"), allow_nan=False)
         html = html.replace("/*" + key + "*/", payload.replace("<", r"\u003c"))
-    modules = ["metro", "atlas", "coast", "marine", "buildings", "trees", "roads", "city", "traffic", "people", "wind", "hydro", "rain", "pipeView", "stormReport", "storm", "region", "design", "climate", "environment", "lighting", "weather", "air", "planner", "lab", "scene"]
+    modules = ["metro", "atlas", "coast", "marine", "megalodon", "buildings", "trees", "roads", "city", "traffic", "people", "wind", "hydro", "rain", "pipeView", "stormReport", "storm", "region", "design", "climate", "environment", "lighting", "weather", "air", "planner", "lab", "scene"]
     source = "\n".join((TOOLS / f"{name}.js").read_text(encoding="utf-8-sig")
                        for name in modules)
+    marine = DATA.parent / "Marine"
+    for marker, asset in [("/*MEGA_GEOMETRY*/", "megalodon.bin"), ("/*MEGA_SKIN*/", "megalodon.jpg")]:
+        source = source.replace(marker, base64.b64encode((marine / asset).read_bytes()).decode("ascii"))
     region = (DATA / "region.json").read_text(encoding="utf-8")
     properties, tags, heights = json.loads(region)
     assert len(tags) == len(heights) == 128*128

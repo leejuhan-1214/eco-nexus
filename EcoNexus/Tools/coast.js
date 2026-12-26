@@ -691,9 +691,12 @@ function createCoast(scene) {
 
   uniforms.uCloudCover={value:0};
   uniforms.uTide={value:0};
+  uniforms.uShark={value:new THREE.Vector4()};
+  uniforms.uSharkStrength={value:0};
+  uniforms.uSharkLevel={value:0};
   uniforms.uFerry={value:new THREE.Vector4(0,0,0,0)};
   const ocean = new THREE.ShaderMaterial({
-    uniforms:{...illumination,uNoise:uniforms.uNoise,uShade:uniforms.uShade,uAnalysis:analysis,uCloudCover:uniforms.uCloudCover,uTide:uniforms.uTide,uFerry:uniforms.uFerry,uParcels:uniforms.uParcels},
+    uniforms:{...illumination,uNoise:uniforms.uNoise,uShade:uniforms.uShade,uAnalysis:analysis,uCloudCover:uniforms.uCloudCover,uTide:uniforms.uTide,uFerry:uniforms.uFerry,uShark:uniforms.uShark,uSharkStrength:uniforms.uSharkStrength,uParcels:uniforms.uParcels},
     vertexShader:`
       varying vec3 eye;
       varying float depth;
@@ -713,6 +716,10 @@ function createCoast(scene) {
       uniform float uAnalysis, uCloudCover,uTide,uWet;
       uniform sampler2D uParcels,uShade;
       uniform vec4 uFerry;
+      #ifdef STREAM
+        uniform vec4 uShark;
+        uniform float uSharkStrength;
+      #endif
       ${coastalShader}
       #ifdef STREAM
         varying float bankEdge;
@@ -940,9 +947,21 @@ function createCoast(scene) {
         float alpha=1.;
         #ifdef STREAM
           float mouth=smoothstep(-493.,-355.,en.y+19.*(big.b-.5)+9.*(mid.a-.5));
+          // The dorsal fin pushes a V-shaped wave along its bearing.
+          vec2 offsetFish=eye.xz-uShark.xy;
+          if(uSharkStrength>.01 && dot(offsetFish,offsetFish)<1024.){
+            vec2 fish=vec2(dot(offsetFish,vec2(uShark.w,-uShark.z)),dot(offsetFish,uShark.zw));
+            float trail=-fish.y;
+            float ripple=(wave.r+mid.g+chops.b-1.5);
+            float crest=abs(abs(fish.x)-(.42+.236*trail+.31*ripple));
+            float finWash=exp(-crest*crest*2.)*smoothstep(-1.,1.,trail)*(1.-smoothstep(6.,27.,trail));
+            float froth=finWash*(.3+.65*chops.a)+.32*exp(-.21*dot(fish,fish));
+            sea=mix(sea,vec3(.81,.94,.985)*(.3+.7*uLightDay),froth*.77*uSharkStrength);
+            sea*=1.-.32*uSharkStrength*exp(-dot(fish*vec2(.21,.12),fish*vec2(.21,.12)));
+          }
           float edge=bankEdge+.057*(big.r-.5)+.044*(mid.b-.5);
           float fringeAA=min(.32,fwidth(edge)*.68);
-          alpha=mouth*(1.-smoothstep(mix(.53,.861,mouth)-fringeAA,1.+fringeAA,edge));
+          alpha*=mouth*(1.-smoothstep(mix(.53,.861,mouth)-fringeAA,1.+fringeAA,edge));
         #endif
         gl_FragColor=vec4(pow(mix(sea,vec3(.095,.195,.291),uAnalysis*.86),vec3(2.2)),alpha);
         #include <colorspace_fragment>
