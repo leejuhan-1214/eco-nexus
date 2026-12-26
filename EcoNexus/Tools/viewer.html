@@ -158,13 +158,14 @@ body:is(.flood,.region,.wind,.climate,.air) #photo{display:none}
  <div id="cityStats"></div>
  <div class="row">
   <select id="district" aria-label="도시 시점">
-    <option value="panorama">도시 전경</option><option value="archipelago">군도 전경</option><option value="harbourAir">항만 상공</option><option value="megalodon">메갈로돈 추적</option><option value="ferry">여객선 추적</option><option value="haven">항구와 바다</option><option value="metro">광역 전경</option>
+    <option value="panorama">도시 전경</option><option value="archipelago">군도 전경</option><option value="harbourAir">항만 상공</option><option value="attack">메갈로돈 선박 공격</option><option value="megalodon">메갈로돈 추적</option><option value="ferry">여객선 추적</option><option value="haven">항구와 바다</option><option value="metro">광역 전경</option>
     <option value="core">실험 구역</option><option value="tower">중심 상업지</option>
     <option value="bridge">하버 브리지</option><option value="shore">남부 수변</option>
     <option value="west">서부 구도심</option><option value="east">동부 신도시</option>
     <option value="road">교차로</option><option value="walk">횡단보도</option>
   </select>
   <button id="follow" aria-pressed="false">차량 추적</button>
+  <button id="replayStrike" hidden title="선박 공격 장면 다시 보기" aria-label="선박 공격 장면 다시 보기">↻ 다시 보기</button>
   <button id="stopCars" aria-pressed="false" title="교통·수면 일시정지" aria-label="교통·수면 일시정지">Ⅱ</button>
  </div>
 </section>
@@ -359,7 +360,7 @@ body:is(.flood,.region,.wind,.climate,.air) #photo{display:none}
  <p>‘녹지 효과’에서 침투만 높이거나 지표의 흐름 저항만 키워 같은 비를 비교하세요. 저항이 커지면 물이 천천히 빠져 일부 칸에 오래 고일 수 있습니다. 새 녹지의 물 고임과 주거지 침수는 ‘전체 결과 비교’에서 따로 확인할 수 있습니다. 광역 침수에는 두 효과를 모두 적용합니다.</p>
  <p>중심부 도로의 빗물받이 95개와 지하 우수관을 연결했습니다. ‘배수망 보기’에서 관내 채움률과 역류를 확인하세요. 지표는 서쪽 하천과 내리막으로 물이 빠집니다. 지표 경계를 닫아도 관로는 따로 방류합니다. 이전 모형을 재현하려면 통수능에서 ‘관로 없음’을 선택하세요.</p>
  <p>‘광역 침수’는 전체 128×128 원본 지형을 별도로 계산합니다. ‘섬 전체’로 바꾸면 10.24 km 범위를 80 m 격자로 집계합니다. 녹지 설계의 범위도 바꿀 수 있습니다. 광역 관망은 도로와 시가지 피복을 바탕으로 생성합니다. 건물과 도로가 추가된 곳에는 해당 피복을 반영하며, 섬 외곽은 합성 지형입니다. 외부 유입·조석·토양 포화·개별 건물 벽과 하수관의 압력파는 생략했습니다.</p>
- <p>오른쪽 카메라 버튼이나 P를 누르면 메뉴를 숨기고 시간대별 조명 미리보기, 화각 전환, 자동 회전과 사진 저장을 사용할 수 있습니다. Esc로 돌아오면 실험에 설정한 시간과 기본 화각이 복원됩니다. ‘메갈로돈 추적’을 고르면 큰 강에서 헤엄치는 한 마리를 따라갑니다. 드래그하면 추적을 끝냅니다. ‘도시 전경’의 왼쪽 시점 목록에서 ‘여객선 추적’, ‘횡단보도’, ‘광역 전경’을 선택해 보세요. 교차로에 가까이 가면 보행 신호가 바뀌고 차량이 교차로를 비운 뒤 사람이 건넙니다. 선박과 파도의 움직임은 교통과 함께 멈출 수 있습니다. ‘차량 추적’은 주행 중인 차량을 따라갑니다. 화면을 드래그하거나 버튼을 다시 누르면 추적이 끝납니다. 교통은 실제 시간 기준으로 움직이며, 침수 구역의 차량은 수심에 따라 감속합니다.</p>
+ <p>오른쪽 카메라 버튼이나 P를 누르면 메뉴를 숨기고 시간대별 조명 미리보기, 화각 전환, 자동 회전과 사진 저장을 사용할 수 있습니다. Esc로 돌아오면 실험에 설정한 시간과 기본 화각이 복원됩니다. ‘메갈로돈 선박 공격’을 고르면 접근부터 침몰까지 볼 수 있습니다. ↻ 버튼으로 다시 볼 수 있고 Ⅱ 버튼으로 장면을 멈춥니다. ‘메갈로돈 추적’을 고르면 큰 강에서 헤엄치는 한 마리를 따라갑니다. 드래그하면 추적을 끝냅니다. ‘도시 전경’의 왼쪽 시점 목록에서 ‘여객선 추적’, ‘횡단보도’, ‘광역 전경’을 선택해 보세요. 교차로에 가까이 가면 보행 신호가 바뀌고 차량이 교차로를 비운 뒤 사람이 건넙니다. 선박과 파도의 움직임은 교통과 함께 멈출 수 있습니다. ‘차량 추적’은 주행 중인 차량을 따라갑니다. 화면을 드래그하거나 버튼을 다시 누르면 추적이 끝납니다. 교통은 실제 시간 기준으로 움직이며, 침수 구역의 차량은 수심에 따라 감속합니다.</p>
  <p>바람길과 온도·식생의 계산 범위를 선택하세요. 섬 전체는 80 m, 광역은 20 m 격자입니다. 광역 바람은 지형과 건물, 수목에 따른 지상 약 10 m의 수평 흐름을 근사합니다. 중심 640 m는 입체 유선과 주거지의 지상 약 6 m 풍속을 보여 줍니다. 난류와 열 효과를 생략했으며 실제 관측으로 검증하기 전의 교육용 모형입니다.</p>
  <p>주거지 지상 약 6 m의 공통 실외 지점에서 수평 풍속을 비교합니다. 상위 10% 경계는 전체 측정값의 90번째 백분위수입니다. 실험 구역 전체와 사방 20 m를 포함해 계산합니다. 아주 작은 차이는 계산 오차 범위일 수 있습니다.</p>
  <p>광역 녹지 설계의 ‘수변 우선’과 ‘밀집지 우선’은 현재 범위의 초안을 같은 면적의 두 예시 중 하나로 바꿉니다. 각각 적용한 뒤 네 배치의 CSV를 저장해 비교하세요. 기존 배치를 유지하려면 취소를 누르세요.</p>

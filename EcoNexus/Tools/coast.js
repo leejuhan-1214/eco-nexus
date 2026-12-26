@@ -694,6 +694,8 @@ function createCoast(scene) {
   uniforms.uShark={value:new THREE.Vector4()};
   uniforms.uSharkStrength={value:0};
   uniforms.uSharkLevel={value:0};
+  uniforms.uImpacts={value:Array.from({length:6},()=>new THREE.Vector4())};
+  uniforms.uLaunch={value:new THREE.Vector4()};
   uniforms.uFerry={value:new THREE.Vector4(0,0,0,0)};
   const ocean = new THREE.ShaderMaterial({
     uniforms:{...illumination,uNoise:uniforms.uNoise,uShade:uniforms.uShade,uAnalysis:analysis,uCloudCover:uniforms.uCloudCover,uTide:uniforms.uTide,uFerry:uniforms.uFerry,uShark:uniforms.uShark,uSharkStrength:uniforms.uSharkStrength,uParcels:uniforms.uParcels},
@@ -719,6 +721,7 @@ function createCoast(scene) {
       #ifdef STREAM
         uniform vec4 uShark;
         uniform float uSharkStrength;
+        uniform vec4 uImpacts[6],uLaunch;
       #endif
       ${coastalShader}
       #ifdef STREAM
@@ -959,6 +962,38 @@ function createCoast(scene) {
             sea=mix(sea,vec3(.81,.94,.985)*(.3+.7*uLightDay),froth*.77*uSharkStrength);
             sea*=1.-.32*uSharkStrength*exp(-dot(fish*vec2(.21,.12),fish*vec2(.21,.12)));
           }
+          // Local breaking waves, moving bow wake and persistent surface foam.
+          if(uLaunch.w>.0){
+            vec2 dv=eye.xz-uLaunch.xy;
+            vec2 boat=vec2(dot(dv,vec2(cos(uLaunch.z),-sin(uLaunch.z))),dot(dv,vec2(sin(uLaunch.z),cos(uLaunch.z))));
+            float aft=4.-boat.x;
+            float crest=abs(abs(boat.y)-1.65-.206*aft+.37*(wave.r-.5));
+            float wash=exp(-1.27*crest*crest)*smoothstep(-2.,4.,aft)*(1.-smoothstep(9.,33.,aft));
+            wash+=.81*exp(-.24*boat.y*boat.y)*smoothstep(10.,13.,aft)*(1.-smoothstep(14.,34.,aft));
+            sea=mix(sea,vec3(.84,.95,.98)*(.22+.78*uLightDay),wash*uLaunch.w*(.25+.62*chops.g));
+          }
+          for(int hit=0;hit<6;hit++){
+            vec4 source=uImpacts[hit];
+            if(source.w<=.001)continue;
+            vec2 across=eye.xz-source.xy;
+            float age=source.z;
+            if(dot(across,across)>1681.)continue;
+            float dWave=length(across)+1.35*(chops.x-.5)+.81*(wave.r-.5);
+            float radius=age*(6.68-.366*age)+.28;
+            float behind=radius-dWave;
+            float edgeWave=exp(-abs(behind)*1.78);
+            float front=smoothstep(-.8,.52,behind);
+            float undulation=cos(behind*2.78)*front*exp(-abs(behind)*.66);
+            float weight=source.w*(1.-smoothstep(2.,7.,age))*smoothstep(0.,.19,age);
+            float eddies=smoothstep(.33,.65,mid.b*.28+chops.g*.42+wave.r*.30);
+            float churn=exp(-.376*age)*exp(-dWave*dWave/(19.+24.*age))*front;
+            float lace=front*exp(-abs(behind)*.37)*smoothstep(.38,.78,mid.b*.64+chops.a*.36);
+            sea+=vec3(.05,.24,.27)*weight*churn;
+            float bubbles=(edgeWave*.73+churn*1.62+lace*.68)*(.24+.89*eddies);
+            sea*=1.+weight*undulation*.53;
+            vec3 bubblesRGB=mix(vec3(.083,.16,.207),vec3(.87,.956,.993),uLightDay);
+            sea=mix(sea,bubblesRGB,clamp(weight*bubbles,0.,.94));
+          }
           float edge=bankEdge+.057*(big.r-.5)+.044*(mid.b-.5);
           float fringeAA=min(.32,fwidth(edge)*.68);
           alpha*=mouth*(1.-smoothstep(mix(.53,.861,mouth)-fringeAA,1.+fringeAA,edge));
@@ -1008,7 +1043,7 @@ function createCoast(scene) {
   riverGeo.setIndex(riverIndices);
   riverGeo.computeVertexNormals();
   const riverMat=new THREE.ShaderMaterial({
-    defines:{STREAM:1},uniforms:ocean.uniforms,fragmentShader:ocean.fragmentShader,
+    defines:{STREAM:1},uniforms:{...ocean.uniforms,uImpacts:uniforms.uImpacts,uLaunch:uniforms.uLaunch},fragmentShader:ocean.fragmentShader,
     vertexShader:`
       attribute float riverDepth,riverEdge;
       varying float bankEdge;

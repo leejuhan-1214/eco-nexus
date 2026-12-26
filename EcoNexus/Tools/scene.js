@@ -70,6 +70,7 @@ function initialize() {
       stormMode?stormCover:0);
   }
   let ferryMode=false,sharkMode=false,seaTime=0;
+  el('district').querySelector('[value=attack]').disabled=!shark;
   // Keep a common scope when switching between environment layers.
   let lastWideRain=false;
   for(const id of ['rainRate','rateNumber','rainMinutes','boundary','greenEffect','drainage','clogging','evaporation']){
@@ -378,13 +379,26 @@ function initialize() {
       shark?.animate(seaTime,!stormMode&&coast.uniforms.uStudy.value===0);
     }
     if(sharkMode&&urbanView){
-      const v=shark.state;
-      target.set(v.x,v.y,v.z);
-      const bearing=v.angle+1.02;
+      const v=shark.state,t=v.age;
+      const fade=THREE.MathUtils.smoothstep;
+      // Start framing the launch during the approach. Follow the two
+      // sections until the final bubbles disperse, then reacquire the shark.
+      const cut=fade(t,-7.94,-.63)*(1-fade(t,10.7,16.7));
+      const lift=fade(t,-.8,.72)*(1-fade(t,1.65,3.38));
+      const focusZ=1.4+4.6*fade(t,.11,2.95)+2.1*lift;
+      target.set(v.x,v.y,v.z).lerp(new THREE.Vector3(
+        v.impact.x+Math.sin(v.bearing)*focusZ,v.impact.y+1.6+2.17*lift,
+        v.impact.z+Math.cos(v.bearing)*focusZ),cut);
+      const fixed=v.bearing+.33+.86*fade(t,-4.6,3.46)+.31*fade(t,3.46,11.5);
+      const turn=v.angle+1.02;
+      const bearing=turn+cut*Math.atan2(Math.sin(fixed-turn),Math.cos(fixed-turn));
       yaw+=Math.atan2(Math.sin(bearing-yaw),Math.cos(bearing-yaw))*Math.min(1,dt*3.2);
-      pitch=.408;distance=33/Math.min(1,cam.aspect);
+      pitch=.408-.104*cut+.17*fade(t,3.7,10.)*cut;
+      distance=(33+6.5*cut+3.8*lift+8.*(1.-fade(t,-4.6,-.6))*cut)/Math.min(1,cam.aspect);
       needsBackground=true;
-      el('cityStats').textContent='메갈로돈 1마리 · 20 m · 드래그로 추적 종료';
+      const action=t< -5.3||t>=14?'강 하류 유영':t< -1.1?'선박 접근':t<.04?'수면 돌파':
+        t<1.89?'선체 파손':t<3.45?'재입수':t<10.8?'선체 침몰':'잔해 표류';
+      el('cityStats').textContent='메갈로돈 1마리 · '+action+' · 드래그로 종료';
     }else if(ferryMode&&urbanView){
       const v=marine.follow();
       target.set(v.x,4.1,-v.y);
@@ -454,7 +468,8 @@ function initialize() {
   }
   function unfollow(){
     if(!following&&!ferryMode&&!sharkMode)return;
-    if(sharkMode&&el('district').value==='megalodon')el('district').value='panorama';
+    if(sharkMode&&['megalodon','attack'].includes(el('district').value))el('district').value='panorama';
+    el('replayStrike').hidden=true;
     sharkMode=false;
     if(ferryMode&&el('district').value==='ferry')el('district').value='haven';
     ferryMode=false;
@@ -471,11 +486,19 @@ function initialize() {
     east:[2810,45,615,-.42,.55,1900],road:[410,9,270,-.157,.526,91],walk:[410,9.5,270,.045,.219,37]
   };
   el('district').onchange=()=>{
+    const requested=el('district').value;
     unfollow();
-    if(shark&&el('district').value==='megalodon'){
-      if(coast.uniforms.uStudy.value)el('grid').click();
+    el('district').value=requested;
+    if(shark&&['megalodon','attack'].includes(el('district').value)){
+      if(el('grid').getAttribute('aria-pressed')==='true')el('grid').click();
       if(!cameraBar.hidden)photoMode(false);
       sharkMode=true;
+      el('replayStrike').hidden=false;
+      if(el('district').value==='attack'){
+        if(trafficPaused)el('stopCars').click();
+        shark.restart(seaTime);
+        shark.animate(seaTime,true);
+      }
       if(shark.state.angle===undefined)shark.animate(seaTime,true);
       yaw=shark.state.angle+1.02;
       repaint();return;
@@ -488,6 +511,10 @@ function initialize() {
       target.set(x,h,-y);yaw=a;pitch=p;distance=d/Math.min(1,cam.aspect);
     }
     repaint();
+  };
+  el('replayStrike').onclick=()=>{
+    el('district').value='attack';
+    el('district').onchange();
   };
   el('follow').onclick=()=>{
     if(following){unfollow();return;}
@@ -760,7 +787,7 @@ function initialize() {
     renderer.shadowMap.needsUpdate=true;
     lab.beforeEdit();
     const broad=!airMode&&!stormMode&&!climateMode&&!windMode&&!regionMode&&
-      ['panorama','archipelago','harbourAir','metro','east','west','shore','haven','ferry','megalodon'].includes(el('district').value);
+      ['panorama','archipelago','harbourAir','metro','east','west','shore','haven','ferry','megalodon','attack'].includes(el('district').value);
     editor.open(broad?'city':activeScope());
     updateLighting();
     repaint();
@@ -1012,10 +1039,15 @@ function initialize() {
   resetPose();
   if(layout===3&&designArea('city')===designArea('core'))homeDesign();
   choose(layout);
-  if(shark&&location.hash==='#megalodon'){
-    el('district').value='megalodon';
+  function openRiverScene(){
+    if(!shark||!['#megalodon','#attack'].includes(location.hash))return;
+    if(editor.active||document.querySelector('dialog[open]'))return;
+    if(regionMode||windMode||climateMode||airMode||stormMode)mode('landscape');
+    el('district').value=location.hash.slice(1);
     el('district').onchange();
   }
+  window.addEventListener('hashchange',openRiverScene);
+  openRiverScene();
   backdrop.hidden=true;
 }
 try {

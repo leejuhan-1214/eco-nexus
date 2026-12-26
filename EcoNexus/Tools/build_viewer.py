@@ -66,7 +66,7 @@ def main():
     for key, data in (("CELLS", cells), ("MESH", mesh)):
         payload = json.dumps(data, separators=(",", ":"), allow_nan=False)
         html = html.replace("/*" + key + "*/", payload.replace("<", r"\u003c"))
-    modules = ["metro", "atlas", "coast", "marine", "megalodon", "buildings", "trees", "roads", "city", "traffic", "people", "wind", "hydro", "rain", "pipeView", "stormReport", "storm", "region", "design", "climate", "environment", "lighting", "weather", "air", "planner", "lab", "scene"]
+    modules = ["metro", "atlas", "coast", "marine", "encounter", "megalodon", "buildings", "trees", "roads", "city", "traffic", "people", "wind", "hydro", "rain", "pipeView", "stormReport", "storm", "region", "design", "climate", "environment", "lighting", "weather", "air", "planner", "lab", "scene"]
     source = "\n".join((TOOLS / f"{name}.js").read_text(encoding="utf-8-sig")
                        for name in modules)
     marine = DATA.parent / "Marine"

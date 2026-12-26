@@ -6,6 +6,13 @@
 #cityTravel button[aria-pressed=false]{color:var(--tint);background:#28534f9c}
 #cityTravel button#stopCars{width:32px}
 #cityTravel .row{gap:5px}
+#cityTravel #replayStrike{color:#ffdfad;background:#71451e7d;white-space:nowrap}
+@media(max-width:520px){
+ #cityTravel{max-width:calc(100vw - 20px)}
+ #cityTravel .row{flex-wrap:wrap}
+ #cityTravel #district{min-width:110px;max-width:100%}
+ #cityTravel #replayStrike{padding-inline:7px}
+}
 #moreWater{margin-top:10px;color:var(--muted);font-size:12px}
 #moreWater summary{cursor:pointer}
 #moreWater[open] summary{margin-bottom:8px}

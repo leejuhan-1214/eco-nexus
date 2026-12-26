@@ -99,19 +99,47 @@ function createMegalodon(parent,coast,graph){
     }
     return loop[l].clone().lerp(loop[r],(a-lengths[l])/(lengths[r]-lengths[l]));
   }
+  // One strike per circuit. The model and target use the same river frame.
   const state={};
+  const hitPoint=sample(7.3),along=sample(9).sub(sample(5));
+  const bearing=Math.atan2(along.x,along.z);
+  const encounter=createRiverEncounter(parent,coast,hitPoint,bearing);
+  const period=total/5.7;
+  const step=(t,a,b)=>THREE.MathUtils.smoothstep(t,a,b);
+  const mix=THREE.MathUtils.lerp;
+  let anchor=0;
+  const timeFromStrike=t=>((t-anchor+period/2)%period+period)%period-period/2;
+  function restart(t){
+    // Rewind this encounter independently of vessel and traffic clocks.
+    anchor=t+5.8;
+  }
+  restart(0);
   function animate(t,active){
-    const travel=5.7*t+1.8*Math.sin(.31*t);
+    const u=timeFromStrike(t);
+    const swim=u+5.8;
+    // Smooth acceleration into the breach, followed by a glide. The added
+    // distance fades to zero before the loop seam so speed stays continuous.
+    const progress=Math.min(4,Math.max(0,u+2));
+    const thrust=3.5*(progress-2/Math.PI*Math.sin(progress*Math.PI*.5));
+    const travel=5.7*u+thrust-7+7*step(u,-9,-2)-7*step(u,3.,11.);
     const p=sample(travel),ahead=sample(travel+3),back=sample(travel-3);
     const angle=Math.atan2(ahead.x-back.x,ahead.z-back.z);
-    const dive=1.51+.43*Math.sin(.79*t)+1.61*(.5-.5*Math.cos(.29*t));
+    const freeDive=1.51+.43*Math.sin(.79*swim)+1.61*(.5-.5*Math.cos(.29*swim));
+    const flight=-1.42+11.3*u-4.905*u*u;
+    const launch=step(u,-.33,0)*(1.-step(u,2.45,2.97));
+    const preDive=step(u,-2.8,-.76)*(1.-step(u,-.76,.05));
+    const dive=mix(freeDive+2.65*preDive+2.4*step(u,2.,2.9)*(1.-step(u,2.97,5.5)),-flight,launch);
+    const surge=step(u,-.96,-.06)*(1.-step(u,2.48,3.51));
+    const nose=Math.atan2(11.3-9.81*u,12.7);
     body.position.set(p.x,p.y-dive,p.z);
-    body.rotation.set(-Math.atan2(ahead.y-back.y,6),angle,.052*Math.sin(t*1.76),'YXZ');
+    body.rotation.set(-Math.atan2(ahead.y-back.y,6)-surge*nose,angle,
+      .052*Math.sin(swim*1.76)+surge*.27*Math.sin(2.45*u),'YXZ');
     body.visible=active;
     coast.uniforms.uSharkLevel.value=p.y;
     coast.uniforms.uShark.value.set(p.x,p.z,Math.sin(angle),Math.cos(angle));
-    coast.uniforms.uSharkStrength.value=active?THREE.MathUtils.clamp((4.6-dive)/2.4,0,1):0;
-    state.x=p.x;state.y=p.y;state.z=p.z;state.angle=angle;
+    coast.uniforms.uSharkStrength.value=active?(1.-surge)*THREE.MathUtils.clamp((4.6-dive)/2.4,0,1):0;
+    encounter.update(u,active);
+    Object.assign(state,{x:p.x,y:p.y,z:p.z,angle,age:u,breach:surge,height:p.y-dive,impact:hitPoint,bearing});
   }
-  return {animate,state,body};
+  return {animate,state,body,restart,period};
 }
