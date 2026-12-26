@@ -1,0 +1,54 @@
+name: Deploy ECO-NEXUS to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eco-nexus-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Build the standalone simulator and verify the terrain
+        run: |
+          mkdir public
+          # A directly edited standalone file stays live until the next source change.
+          last_html=$(git log -1 --format=%H -- index.html)
+          last_source=$(git log -1 --format=%H -- EcoNexus/Tools EcoNexus/Content/MapData EcoNexus/Source)
+          if [[ "$last_html" != "$last_source" ]] && git merge-base --is-ancestor "$last_source" "$last_html"; then
+            cp index.html public/index.html
+          else
+            python3 EcoNexus/Tools/build_viewer.py public/index.html
+          fi
+          node --check EcoNexus/Tools/planner.js
+          node EcoNexus/Tests/check-planner.cjs
+          grep -q 'function unlimitedGreen' public/index.html
+          echo "${{ github.sha }}" > public/version.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Publish simulator
+        id: pages
+        uses: actions/deploy-pages@v4
