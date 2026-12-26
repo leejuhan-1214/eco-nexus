@@ -159,22 +159,45 @@ function createMarine(effects,coast,graph){
   });
   const light=new THREE.HemisphereLight(0xf9fcff,0x7396aa,1.9),sun=new THREE.DirectionalLight(0xffeed9,2.1);
   sun.position.set(-800,940,400);group.add(light,sun);
-  const geom=new THREE.BufferGeometry(),steps=17,verts=fleet.length*steps*5;
-  const pos=new THREE.BufferAttribute(new Float32Array(verts*3),3),strength=new THREE.BufferAttribute(new Float32Array(verts),1);
+  // The outer vertices describe the wake envelope. Two narrow foam
+  // ribbons and propeller wash are resolved inside it by a single draw.
+  const geom=new THREE.BufferGeometry(),steps=23,verts=fleet.length*steps*2;
+  const pos=new THREE.BufferAttribute(new Float32Array(verts*3),3);
+  const trail=new THREE.BufferAttribute(new Float32Array(verts*3),3);
   const indices=[];
-  for(let n=0;n<fleet.length;n++)for(let j=0;j<steps;j++)for(let k=0;k<5;k++){
-    const i=(n*steps+j)*5+k;
-    strength.setX(i,[0,.95,.23,.95,0][k]*(1-j/(steps-1))**1.2);
-    if(j&&k)indices.push(i-6,i-1,i-5,i-1,i,i-5);
+  for(let n=0;n<fleet.length;n++){
+    const ship=fleet[n];
+    const drive=[.91,.67,1,.12][ship.kind];
+    for(let j=0;j<steps;j++){
+      const i=2*(n*steps+j),age=j/(steps-1);
+      trail.setXYZ(i,-1,age,drive);
+      trail.setXYZ(i+1,1,age,drive);
+      if(j)indices.push(i-2,i-1,i,i-1,i+1,i);
+    }
   }
-  geom.setAttribute('position',pos);geom.setAttribute('strength',strength);geom.setIndex(indices);
+  geom.setAttribute('position',pos);geom.setAttribute('trail',trail);geom.setIndex(indices);
   const clock={value:0},wake=new THREE.Mesh(geom,new THREE.ShaderMaterial({
-    transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{clock,waves:coast.uniforms.uNoise},
-    vertexShader:`attribute float strength;varying float alpha; varying vec2 uvW;
-      void main(){uvW=position.xz;alpha=strength;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform sampler2D waves;uniform float clock;varying vec2 uvW;varying float alpha;
-      void main(){float f=texture2D(waves,uvW*.026+vec2(clock*.027,0.)).a;
-        gl_FragColor=vec4(.71,.91,.97,alpha*(.44+f*.8));
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    uniforms:{clock,waves:coast.uniforms.uNoise,uLightDay:coast.uniforms.uLightDay,uAnalysis:coast.uniforms.uAnalysis},
+    vertexShader:`attribute vec3 trail;varying vec3 track; varying vec2 uvW;
+      void main(){uvW=position.xz;track=trail;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform sampler2D waves;uniform float clock,uLightDay,uAnalysis;varying vec2 uvW;varying vec3 track;
+      void main(){
+        vec4 foam=texture2D(waves,uvW*.027+vec2(clock*.027,0.));
+        vec4 swirl=texture2D(waves,uvW*.006-vec2(.008,.004)*clock);
+        float age=track.y;
+        float aa=min(.7,fwidth(track.x));
+        float distanceToWake=abs(track.x+.23*(swirl.g-.5)+.107*(foam.a-.5));
+        float width=.099+.087*age;
+        float sides=1.-smoothstep(.036,width+aa,abs(distanceToWake-.708));
+        float center=1.-smoothstep(.02,.44+aa,distanceToWake);
+        float mixing=smoothstep(.06,.87,.46*swirl.r+.54*foam.x);
+        float thrust=track.z*center*(.17+.77*mixing);
+        float crest=sides*(.17+.79*mixing)*(.31+.69*track.z);
+        float fade=smoothstep(.0,.07,age)*(1.-smoothstep(.14,1.,age));
+        float density=max(crest,thrust)*fade*(1.-smoothstep(.82,1.,abs(track.x)));
+        vec3 white=mix(vec3(.022,.061,.1),vec3(.815,.944,.972),uLightDay);
+        gl_FragColor=vec4(white,density*(1.-uAnalysis));
         #include <colorspace_fragment>
       }`
   }));
@@ -196,13 +219,14 @@ function createMarine(effects,coast,graph){
       transform.rotation.set(.023*Math.sin(time*1.4+n),p.angle,.012*Math.cos(n+.7*time),'YXZ');
       transform.scale.setScalar(size);transform.updateMatrix();
       b.setMatrixAt(b.count++,transform.matrix);
+      const trailLength=kind===3?2.2:Math.min(126/size,2.95+.38*speed);
       for(let j=0;j<steps;j++){
         const frac=j/(steps-1);
-        const t=path.sample(d-size*(.34+3.1*frac),dir);
-        const width=size*(.089+.60*frac)*(1+.054*Math.sin(2*time+4*j));
-        for(let k=0;k<5;k++){
-          const s=(k-2)*.63*width;
-          pos.setXYZ((n*steps+j)*5+k,t.x-s*Math.sin(t.angle),.26,-t.y-s*Math.cos(t.angle));
+        const t=path.sample(d-size*(.12+trailLength*frac),dir);
+        const width=size*(.115+.208*trailLength*frac)*(1+.051*Math.sin(2*time+1.9*j));
+        for(let k=0;k<2;k++){
+          const s=(k*2-1)*width;
+          pos.setXYZ((n*steps+j)*2+k,t.x-s*Math.sin(t.angle),.26,-t.y-s*Math.cos(t.angle));
         }
       }
     }

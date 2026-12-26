@@ -466,8 +466,8 @@ function createCoast(scene) {
       float micro=texture2D(uNoise,q*.082).b;
       vec4 broad=texture2D(uNoise,q*.000021+vec2(.47,.76));
       float variation=clamp(.52+(large-.5)*1.44+(broad.r-.5)*.45+(mottling-.5)*.27,0.,1.);
-      vec3 meadow=mix(vec3(.173,.239,.129),vec3(.602,.558,.356),variation);
-      vec3 forest=mix(vec3(.038,.109,.102),vec3(.284,.348,.193),variation);
+      vec3 meadow=mix(vec3(.129,.215,.119),vec3(.584,.532,.319),variation);
+      vec3 forest=mix(vec3(.029,.082,.079),vec3(.25,.327,.178),variation);
       float woods=smoothstep(.28,.78,broad.g+large*.34+min(1.,elevation*.009)*.73-.25);
       vec3 grass=mix(meadow,forest,woods);
       // Outcrops cut across slopes. Vegetation gathers in sheltered folds
@@ -481,9 +481,11 @@ function createCoast(scene) {
       vec4 shale=texture2D(uNoise,(strike+8.*veins)*vec2(.00085,.0024));
       float seam=1.-smoothstep(.01,.19,abs(.6*shale.r+.4*veins-.48));
       float apron=smoothstep(.35,.76,veins+.19*(lode-.5))*(1.-steep);
-      vec3 cliff=mix(vec3(.166,.194,.205),vec3(.594,.555,.489),veins*.36+large*.25+.39*lode);
+      // Dark bedrock breaks into sunlit upper escarpments. Valley
+      // shade remains cool even when a steep facet catches skylight.
+      vec3 cliff=mix(vec3(.119,.141,.179),vec3(.474,.437,.392),veins*.46+large*.23+.31*lode);
       cliff*=.846+.31*shale.g+.147*apron-.137*seam;
-      float rock=smoothstep(.192,.521,steep*.83+elevation*.00052+.193*fold.b+.168*(veins-.5)-.103*gully);
+      float rock=smoothstep(.257,.562,steep*.82+elevation*.00048+.189*fold.b+.214*(veins-.5)-.14*gully);
       float canopy=texture2D(uNoise,q*.00086+.002*large).g;
       vec4 grove=texture2D(uNoise,q*.000394+vec2(.008*canopy,.005*large));
       float crowns=smoothstep(.18,.84,.53*grove.x+.31*canopy+.16*mottling);
@@ -491,8 +493,15 @@ function createCoast(scene) {
       grass=mix(grass,cliff,rock);
       float ravine=.5+.5*dot(upN,uSolarDir)*uLightDay;
       float upland=smoothstep(21.,125.,elevation);
-      grass*=mix(1.,(.64+.63*ravine)*(1.-.18*gully),upland);
-      grass*=1.-.21*vShelter.y;
+      float lee=smoothstep(-.28,.49,dot(upN,uSolarDir));
+      float exposure=clamp((lee-.6)*uLightDay*(1.-uCloudCover),-.6,.4);
+      float erosion=abs(.72*fold.g+.28*veins-.41+.18*(broad.g-.5));
+      float incision=(1.-smoothstep(.012,.119,erosion))*upland;
+      float crest=smoothstep(.57,.86,.43*fold.b+.4*veins+.17*grove.g)*rock;
+      grass*=mix(1.,(.62+.66*ravine)*(1.-.21*gully)+.28*exposure,upland);
+      grass*=1.-.26*vShelter.y-.19*incision;
+      grass+=upland*crest*lee*vec3(.085,.081,.068)*(1.-.82*uCloudCover);
+      grass=mix(grass,vec3(.07,.106,.158),upland*(1.-lee)*.22*uLightDay);
       vec4 bed=coastBed(q);
       float surfSlope=steep*1.9+.79*bed.x+.26*grove.z+.31*(large-.5);
       float headland=smoothstep(.28,.76,surfSlope);
@@ -579,14 +588,57 @@ function createCoast(scene) {
         property.g*=tag.a;
         vec2 cellPos=mod(q,20.);
         float edge=min(min(cellPos.x,cellPos.y),min(20.-cellPos.x,20.-cellPos.y));
-        vec3 paving=mix(vec3(.495,.49,.467),vec3(.69,.669,.60),large*.6+fine.a*.4);
+        vec2 lot=floor(q/20.);
+        vec2 suite=floor(q/80.);
+        float blockSeed=fract(dot(suite,vec2(.56183,.73121)));
+        float lotSeed=fract(dot(lot,vec2(.17993,.39116)));
+        float warmth=.43*blockSeed+.23*lotSeed+.34*mottling;
+        vec3 paving=mix(vec3(.36,.389,.405),vec3(.565,.52,.447),warmth);
+        paving*=.89+.12*fine.a+.10*micro;
         vec2 seam=abs(fract(q*.47)-.5);
         float joint=smoothstep(.473,.5,max(seam.x,seam.y));
         paving*=1.-.13*joint*(1.-smoothstep(95.,240.,length(vViewPosition)));
-        soil=mix(paving,vec3(.39,.40,.4),1.-smoothstep(1.6,1.9,edge));
+        // A lane of stone slabs follows the lot edge. On public squares
+        // alternate planted beds and a sheltered path near the entrances.
+        float walkAA=clamp(footprint*.43,.025,1.45);
+        float border=1.-smoothstep(.035,.105+walkAA,abs(edge-1.7));
+        vec3 pathTint=mix(vec3(.325,.352,.37),vec3(.433,.418,.377),blockSeed);
+        soil=mix(pathTint,paving,smoothstep(1.65-walkAA,1.9+walkAA,edge));
+        soil*=1.-.22*border*(1.-smoothstep(.44,1.8,footprint));
+        if(tag.r<.35 && tag.g<.5 && tag.b<.5 && uAnalysis<.5 && uStudy<.5){
+          // Keep a clear route between the planters and the entrances.
+          vec2 bedAxis=blockSeed<.5?cellPos:cellPos.yx;
+          if(lotSeed>.48)bedAxis.x=20.-bedAxis.x;
+          vec2 radius=vec2(.82,3.15+lotSeed*2.);
+          vec2 sideD=abs(bedAxis-vec2(1.82,9.22))-radius;
+          float bedDist=length(max(sideD,vec2(0.)))+min(0.,max(sideD.x,sideD.y));
+          float nearBed=1.-smoothstep(.7,3.7,footprint);
+          float curb=1.-smoothstep(.09,.19+walkAA,abs(bedDist));
+          float hedge=1.-smoothstep(-.23-walkAA,.02+walkAA,bedDist);
+          float cavity=1.-smoothstep(-.22,.64+walkAA,bedDist);
+          vec3 top=mix(vec3(.115,.211,.129),vec3(.364,.461,.207),fine.g*.54+micro*.46);
+          float planter=nearBed*smoothstep(.14,.23,lotSeed);
+          soil*=1.-.34*cavity*planter;
+          soil=mix(soil,vec3(.506,.498,.436),curb*planter);
+          soil=mix(soil,top,hedge*planter);
+          float porch=smoothstep(.027,.57,property.g)*tag.a;
+          soil*=1.-.36*porch;
+        }
         if(tag.r>.95) soil=mix(grass,vec3(.10,.235,.087),.42);
         else if(tag.r>.55) soil=grass;
-        else if(tag.r>.35) soil=mix(dry,vec3(.47,.386,.18),.6+.22*sin(q.x*3.14));
+        else if(tag.r>.35){
+          // Keep mapped field colours on the study grid. Blend furrows
+          // into grassy headlands at the shore and along parcel borders.
+          float rows=sin(q.x*3.14);
+          vec3 crop=mix(dry,vec3(.47,.386,.18),.6+.22*rows);
+          if(uStudy<.5){
+            float edgeCover=smoothstep(.38,3.1,edge+.65*(large-.5))*smoothstep(0.,12.,vFringe.x);
+            float rowContrast=.073*(1.-smoothstep(.23,1.1,fwidth(q.x)));
+            vec3 planted=mix(grass,vec3(.441,.399,.189),.51+rowContrast*rows);
+            crop=mix(grass,planted,edgeCover);
+          }
+          soil=crop;
+        }
         if(tag.g>.5) soil=vec3(.246,.266,.286);
         if(tag.b>.5) soil=uStudy>.5?vec3(.12,.34,.363):mix(grass,dry,.16);
         if(uAnalysis>.5) soil=tag.g>.5?vec3(.42,.465,.509):vec3(.735,.758,.764);
@@ -611,6 +663,7 @@ function createCoast(scene) {
       // the plain, mountain folds, and steep cliffs, including grid seams.
       float relief=mix(.22*grove.x+.43*crowns,1.7*shale.g+.84*veins-.48*seam,rock);
       relief+=upland*(2.7*fold.b-3.7*gully+1.4*veins);
+      relief-=incision*(4.1+3.4*steep);
       float lift=relief*(1.-max(property.r,paved))*(1.-uAnalysis)*(1.-uStudy)*smoothstep(.1,4.,elevation);
       vec3 dPdx=dFdx(-vViewPosition),dPdy=dFdy(-vViewPosition);
       vec3 Ucross=cross(dPdy,normal),Vcross=cross(normal,dPdx);
@@ -713,12 +766,20 @@ function createCoast(scene) {
         float rocks=bed.x*smoothstep(.29,.69,reef+.13*(big.a-.5));
         float clarity=clamp(.29+.92*shelf+.76*(reef-.5)-.29*rocks,0.,1.);
         float attenuation=max(.0,d*(.86+.99*(1.-clarity))*(1.-.18*v.y)+.76*(reef-.5));
-        vec3 sand=mix(vec3(.211,.418,.372),vec3(.512,.724,.625),clarity);
-        vec3 lagoon=mix(vec3(.045,.294,.353),vec3(.043,.543,.562),clarity);
-        vec3 deep=mix(vec3(.023,.163,.281),vec3(.05,.31,.469),.19*big.b+.67*shelf+.14*mid.y);
+        // The submerged sand bars and the darker rocky shelves use the
+        // fixed coastal field. Scattering in deeper water varies on a much
+        // broader scale, so a bay does not acquire a repeating cyan rim.
+        vec4 basin=texture2D(uNoise,mat2(.764,.645,-.645,.764)*en*.0000052+.006*(bed.zw-.5));
+        float clearWater=smoothstep(.25,.83,.58*basin.a+.29*shelf+.13*big.a);
+        vec3 sand=mix(vec3(.221,.362,.348),vec3(.45,.641,.599),clarity);
+        vec3 lagoon=mix(vec3(.058,.241,.311),vec3(.053,.406,.46),clarity);
+        lagoon*=.83+.27*clearWater;
+        vec3 deep=mix(vec3(.029,.169,.305),vec3(.045,.296,.428),.14*big.b+.49*basin.g+.37*basin.b);
         vec3 shallows=mix(lagoon,sand,exp(-.57*attenuation));
         shallows=mix(shallows,vec3(.063,.173,.201)+.069*big.g,rocks*.79);
-        vec3 sea=mix(deep,shallows,exp(-.103*attenuation));
+        vec3 sea=mix(deep,shallows,exp(-(.123+.093*rocks+.077*(1.-clearWater))*attenuation));
+        float shoal=smoothstep(.37,.78,.4*big.r+.37*bed.g+.23*mid.a);
+        sea+=vec3(.026,.061,.047)*shoal*exp(-.107*attenuation)*(1.-rocks);
         // Fine suspended sediment fans out past the river mouth. Its plume
         // crosses the seam between the channel and sea in map coordinates.
         vec2 delta=en-vec2(157.,-452.);
@@ -729,9 +790,10 @@ function createCoast(scene) {
         sea=mix(sea,vec3(.112,.324,.331)+.046*big.g,plume*.76);
         float caustics=1.-smoothstep(.02,.12,abs(chops.z*.65+wave.g*.35-.45));
         sea+=vec3(.072,.087,.049)*caustics*exp(-.26*d)*(1.-aerial)*(1.-uCloudCover);
-        sea*=.879+.09*wave.b+.087*chops.x+.065*facets.g;
+        sea*=.918+.071*wave.b+.056*chops.x+.037*facets.g;
         vec3 skyWater=mix(vec3(.157,.41,.675),vec3(.695,.814,.902),1.-smoothstep(.01,.56,reflected.y));
-        sea=mix(sea,skyWater,.069+.75*fresnel+.25*(1.-smoothstep(-.28,.2,reflected.y)));
+        float horizonGlaze=1.-smoothstep(-.28,.2,reflected.y);
+        sea=mix(sea,skyWater,.083+.65*fresnel+.143*horizonGlaze);
         vec3 sunray=uSolarDir.y>=0.?uSolarDir:-uSolarDir;
         float sg=clamp(dot(reflected,sunray),0.,1.);
         vec3 halfDir=(sunray+v)/max(.0001,length(sunray+v));
@@ -749,25 +811,51 @@ function createCoast(scene) {
         float flecks=smoothstep(.64,.88,mid.y*.62+chops.b*.38)*(.041+.225*reflection);
         flecks+=glintLobe*glintLobe*(.045+.37*shear*shear+3.2*flecks)*(.54+.46*aerial);
         flecks+=facetsLit*facetsLit*(.047+glintLobe*.24+.26*reflection)*unresolved;
-        sea+=sparkle*(glimmer+flash*(.21+.73*shear)+flecks+reflection*(.022+.073*shear))*(1.-uCloudCover*.97);
-        float breaker=smoothstep(.707,.918,facets.b*.51+wave.b*.21+mid.y*.33)*smoothstep(.8,5.,d);
+        float glintGain=.61+.39*smoothstep(.14,.51,v.y);
+        sea+=sparkle*(glimmer+flash*(.21+.73*shear)+flecks+reflection*(.022+.073*shear))*(1.-uCloudCover*.97)*glintGain;
+        // Distant pixels represent many wind ripples. Combine the broad
+        // sun path with a narrow crosswind streak rather than tinting the
+        // entire bay when the reflected ray approaches the solar disc.
+        float openSea=smoothstep(1.1,11.,d);
+        vec2 streakUV=(fetch-vec2(1.4,.83)*uTide+37.*(big.ba-.5)+17.*(mid.ag-.5))*vec2(.000247,.000739);
+        vec4 ribbons=texture2D(uNoise,streakUV);
+        float offAxis=max(0.,1.-halfDir.y*halfDir.y);
+        float glitter=exp(-offAxis*5.3);
+        float ripples=.63*ribbons.a+.37*facets.x;
+        float sunlightPath=glitter*glitter*(.066+1.07*smoothstep(.505,.83,ripples));
+        float silver=smoothstep(.602,.897,.66*ribbons.b+.34*mid.g);
+        float skyPath=.063+.161*glitter+.17*fresnel;
+        sea+=sparkle*openSea*glintGain*(1.-.97*uCloudCover)*
+             (silver*skyPath+sunlightPath*(.38+.62*aerial));
+        sea*=1.+(.113+.062*aerial)*(ripples-.5)*openSea;
+        float breaker=smoothstep(.717,.924,facets.b*.51+wave.b*.21+mid.y*.33)*smoothstep(.8,5.,d);
         sea+=vec3(.073,.086,.092)*breaker*(.56+1.55*uWet);
         sea=mix(sea,vec3(.124,.234,.296)+.089*big.x,uCloudCover*.51);
         // Wave crests run up the depth gradient and break over the reef.
         // Integrate narrow bands into a mean froth cover in distant views.
         float wash=depth+.32*(big.y-.5)+.22*(mid.g-.5);
-        float foam=(1.-smoothstep(.03,.54,abs(wash-.102)))*(.17+.26*detail.y+.14*bed.x);
+        float foam=(1.-smoothstep(.03,.56,abs(wash-.102)))*(.17+.26*detail.y+.14*bed.x);
+        float shoreAA=min(1.,fwidth(depth)*.11);
         float surge=wash*4.12+mid.b*2.36+uTide*1.59+facets.r*1.55;
         float curl=.5+.5*cos(surge);
         float curlAA=1.-smoothstep(1.25,4.1,fwidth(surge));
         float broken=smoothstep(.354,.695,.45*big.r+.3*facets.b+.25*chops.a);
         foam+=broken*(1.-smoothstep(.1,1.92,d))*(.124+.24*rocks);
         foam+=mix(.17,smoothstep(.735,.994,curl),curlAA)*(1.-smoothstep(.19,2.72,d))*(.094+.55*broken);
-        foam*=1.-.82*plume;
+        // Shoaling waves form discontinuous lines parallel to the shore.
+        // Suppress unresolved lines before they could shimmer during orbit.
+        float shorePhase=2.72*depth+3.88*big.x+1.6*mid.r+1.03*uTide;
+        float shoalEdge=(1.-smoothstep(.4,4.8,d))*(.16+.35*rocks)*broken;
+        float lineAA=1.-smoothstep(.65,3.6,fwidth(shorePhase));
+        foam+=mix(.15,smoothstep(.61,.99,cos(shorePhase)),lineAA)*shoalEdge;
+        foam*=(1.-.82*plume)*(1.-.56*shoreAA);
         #ifdef STREAM
           foam+=.23*smoothstep(.65,.95,wave.b)*smoothstep(.22,.55,mid.r);
-          sea=mix(sea,vec3(.088,.266,.255),.43*(1.-plume));
-          float wetEdge=smoothstep(.57,.995,bankEdge+.26*(big.b-.5)+.2*(mid.x-.5));
+          float bankShoal=smoothstep(.39,.97,bankEdge+.261*(big.y-.5)+.21*(shoal-.5));
+          vec3 creek=mix(vec3(.101,.281,.284),vec3(.247,.419,.352),bankShoal);
+          sea=mix(sea,creek,(.35+.32*bankShoal)*(1.-plume));
+          sea+=vec3(.018,.051,.047)*smoothstep(.53,.77,mid.z)*(.41+.59*bankShoal);
+          float wetEdge=smoothstep(.636,.992,bankEdge+.28*(big.b-.5)+.32*(mid.x-.5));
           sea=mix(sea,vec3(.181,.268,.22)+.062*big.a,wetEdge*.79);
         #endif
         sea=mix(sea,vec3(.82,.942,.952),min(.84,foam));
@@ -775,12 +863,28 @@ function createCoast(scene) {
         vec2 local=eye.xz-uFerry.xy;
         if(dot(local,local)<3400.&&uFerry.w!=0.){
           mat2 hull=mat2(uFerry.z,uFerry.w,-uFerry.w,uFerry.z);
-          vec2 st=hull*(local+disp*2.);
-          float sh=1.-smoothstep(.69,1.2,length((st-vec2(-1.,1.45))/vec2(19.,5.3)));
+          vec2 st=hull*(local+disp*.87);
+          float profile=3.91*(1.-.86*smoothstep(7.8,18.6,st.x));
+          float sh=1.-smoothstep(.87,1.36,max(abs(st.x+.28)/18.2,abs(st.y)/profile));
           sea*=1.-.51*sh;
-          vec2 reflectedHull=hull*(local-4.*v.xz/max(.21,v.y)+disp*8.);
+          // Distort the reflected hull, window band and wheelhouse at
+          // their own height above the waterline.
+          vec2 rayStep=hull*(v.xz/max(.19,v.y));
+          vec2 jitter=hull*(disp+vec2(.23,.18)*(detail.ra-.5));
+          vec2 hullBase=st-rayStep*.96+jitter*2.6;
+          float hullTint=1.-smoothstep(.83,1.17,max(abs(hullBase.x+.95)/17.9,abs(hullBase.y)/3.87));
+          sea=mix(sea,vec3(.014,.044,.067),hullTint*(.58+.25*wave.a));
+          vec2 reflectedHull=st-rayStep*3.7+jitter*8.;
           float cabin=1.-smoothstep(.6,1.27,length(reflectedHull/vec2(14.,5.8)));
-          sea=mix(sea,vec3(.59,.675,.7),cabin*.34*(.6+detail.a));
+          float glassStripe=smoothstep(.27,.58,.45*detail.g+.55*mid.y);
+          vec3 mirrorPaint=mix(vec3(.071,.14,.179),vec3(.604,.707,.723),glassStripe);
+          sea=mix(sea,mirrorPaint,cabin*.47*(.53+detail.a));
+          vec2 upper=st-rayStep*6.87+jitter*14.;
+          float pilothouse=1.-smoothstep(.64,1.56,length((upper-vec2(4.,0.))/vec2(7.,3.56)));
+          sea=mix(sea,mirrorPaint,pilothouse*.38*chops.g);
+          float bowWave=abs(st.y)-profile-.4-.47*(wave.y-.5);
+          float bowMist=(1.-smoothstep(.025,.71,abs(bowWave)))*smoothstep(1.8,12.,st.x)*(1.-smoothstep(16.2,18.5,st.x));
+          sea=mix(sea,vec3(.788,.938,.949),bowMist*(.27+.51*detail.g));
         }
         float fogAmt=max(1.-exp(-(.0000000037+.0000000015*uCloudCover)*rangeM*rangeM),smoothstep(12200.,20600.,rangeM));
         vec2 shore=(eye.xz*vec2(1.,-1.)+6144.+disp*13.)/12288.;
@@ -814,13 +918,31 @@ function createCoast(scene) {
             sea=mix(sea,skyline,.48*cover*(1.-smoothstep(690.,1050.,rangeM))*(1.-smoothstep(.42,.73,v.y)));
           }
         }
+        // Project reflections from the five gantry floodlights. Stretch the
+        // glint at grazing angles and break it across the animated wave field.
+        if(uLights>.01 && abs(en.x-817.)<930. && abs(en.y+475.)<930.){
+          vec2 toward=-v.xz*vec2(1.,-1.);
+          float incidence=max(.085,v.y);
+          vec2 wharf=en-vec2(817.,-475.)+toward*(34./incidence);
+          vec2 axis=toward/max(.01,length(toward));
+          vec2 dockUV=wharf+disp*19.;
+          float beamSpan=11.+42.*(1.-incidence);
+          float shine=0.;
+          for(int i=-2;i<=2;i++){
+            vec2 deltaLight=dockUV-vec2(47.*float(i),-95.);
+            vec2 r=vec2(dot(deltaLight,axis)/beamSpan,dot(deltaLight,vec2(-axis.y,axis.x))/6.);
+            shine+=exp(-dot(r,r));
+          }
+          sea+=vec3(1.,.61,.21)*shine*(.18+.92*shear)*uLights*(1.-uAnalysis);
+        }
         vec3 haze=mix(vec3(.075,.14,.239),mix(vec3(.669,.805,.915),vec3(.58,.67,.736),uCloudCover),uLightDay);
         sea=mix(sea,mix(haze,vec3(.975,.582,.408),.56*uTwilight),fogAmt);
         float alpha=1.;
         #ifdef STREAM
           float mouth=smoothstep(-493.,-355.,en.y+19.*(big.b-.5)+9.*(mid.a-.5));
           float edge=bankEdge+.057*(big.r-.5)+.044*(mid.b-.5);
-          alpha=mouth*(1.-smoothstep(mix(.61,.943,mouth),1.,edge));
+          float fringeAA=min(.32,fwidth(edge)*.68);
+          alpha=mouth*(1.-smoothstep(mix(.53,.861,mouth)-fringeAA,1.+fringeAA,edge));
         #endif
         gl_FragColor=vec4(pow(mix(sea,vec3(.095,.195,.291),uAnalysis*.86),vec3(2.2)),alpha);
         #include <colorspace_fragment>
@@ -963,7 +1085,9 @@ function createCoast(scene) {
         f=f*f*(3.-2.*f);
         vec3 u=floor(p);
         vec2 uv=(u.xy+f.xy+vec2(37.,17.)*u.z+phase+.5)/256.;
-        return mix(texture2D(uNoise,uv).r,texture2D(uNoise,uv+vec2(37.,17.)/256.).r,f.z);
+        // These marching samples are separated by a fixed distance in
+        // local box space. Disable screen derivatives across divergent rays.
+        return mix(texture2D(uNoise,uv,-10.).r,texture2D(uNoise,uv+vec2(37.,17.)/256.,-10.).r,f.z);
       }
       void main(){
         vec3 d=normalize(ray);
@@ -974,30 +1098,36 @@ function createCoast(scene) {
           if(max(max(abs(p.x),abs(p.y)),abs(p.z))>.5)break;
           float n=.63*volume(p*vec3(8.,3.4,6.))+.26*volume(p*18.)+.11*volume(p*38.);
           float cloud=.307+.71*(n-.45)-length(p*vec3(.84,1.093,.97));
-          float a=clamp(cloud*3.4,0.,1.)*(1.-density);
+          float taper=1.-smoothstep(.357,.493,max(max(abs(p.x),abs(p.y)),abs(p.z)));
+          float a=clamp(cloud*3.72,0.,1.)*(1.-density)*taper;
           float glow=.5*dot(p,uSolarDir)+.55*p.y+.34*(n-.5);
-          color+=a*mix(vec3(.29,.431,.619),vec3(1.,.994,.989),smoothstep(-.24,.186,glow));
+          color+=a*mix(vec3(.235,.368,.515),vec3(1.14,1.135,1.105),smoothstep(-.19,.208,glow));
           density+=a;
         }
         // High, distant puffs pick up more of the same blue horizon haze.
         float cameraRange=1./gl_FragCoord.w;
         color*=mix(vec3(.009,.021,.054),vec3(1.),uLightDay)*uSkyTint;
         color=mix(color,vec3(.405,.627,.83)*density,.38*smoothstep(3300.,9900.,cameraRange)*uLightDay);
-        gl_FragColor=vec4(color/max(.01,density),density*.83*(1.-uAnalysis)*smoothstep(850.,2250.,cameraRange));
+        gl_FragColor=vec4(color/max(.01,density),density*.75*(1.-uAnalysis)*smoothstep(850.,2250.,cameraRange));
         #include <colorspace_fragment>
       }`
   });
   const banks=[
-    [-1490,2150,391,490],[-990,3290,415,520],[2110,2940,520,520],
-    [1890,2210,415,280],[2870,1470,420,710],[3530,-1820,512,340],
-    [44,-3100,446,450],[-2890,-1600,324,420],[-2220,1849,405,651],
+    [-1490,2150,471,686],[-990,3490,510,317],[2110,2940,550,590],
+    [-1629,2185,511,385],[-1340,2145,435,291],[1950,2975,503,341],
+    [2265,2885,510,257],[-3003,-1580,364,310],[-2817,-1654,325,236],
+    [1890,2210,415,280],[2870,1470,440,522],[3530,-1820,512,340],
+    [44,-3100,452,280],[-2890,-1600,324,420],[-2220,1849,405,651],
     [-1762,3420,631,763],[-1970,3384,618,534],[2713,3360,744,963],[3186,3289,727,685],
     [-3735,1850,534,884],[-3927,1883,514,517],[700,4350,734,842],[397,4424,736,435],
-    [4635,993,342,744],[4865,953,335,487],[2580,-2608,362,604]
+    [4635,993,342,744],[4865,953,335,487],[2580,-2608,362,604],
+    [-3440,4160,590,1140],[-3160,4180,657,510],[-2730,4230,575,338],
+    [-3250,135,395,344],[-3110,158,414,242],[-3600,540,423,177],
+    [4075,-635,524,495],[4250,-672,580,275]
   ];
   const clouds=new THREE.InstancedMesh(new THREE.BoxGeometry(),cloudMaterial,banks.length);
   banks.forEach(([x,y,h,w],i)=>{
-    const m=new THREE.Matrix4().makeScale(w,w*.32,w*.67);
+    const m=new THREE.Matrix4().makeScale(w,w*(.236+.092*Math.sin(x)),w*(.65+.18*Math.cos(y)));
     clouds.setMatrixAt(i,m.setPosition(x,h,-y));
   });
   scene.add(clouds);

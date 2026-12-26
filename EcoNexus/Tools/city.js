@@ -213,6 +213,7 @@ function createCity(scene,coast) {
       if(ground(bx,by)<-.3)boat(bx,by,.04,11+rand()*3);
     }
   }
+  const dockBeacons=[];
   for(const [x,y] of [[817,-475],[-952,-454]]){
     // Short concrete apron connects the last service lane to the wharf.
     block(x,y+129,1.55,216,48,4.35,'#a7a496');
@@ -251,6 +252,10 @@ function createCity(scene,coast) {
     }
     for(let i=0;i<5;i++){
       const u=x-94+i*47;
+      dockBeacons.push({x:u,y:y-53,z:44.1});
+      block(u,y-95,34.65,5.6,1.2,.58,'#f6fae6');
+      block(u,y+83,12.5,.72,.72,18.5,'#596369');
+      block(u,y+83,22,3.7,1.35,1.14,'#dee0db');
       for(const s of [-1,1])block(u+s*5,y-58,19,3.2,4,32,'#d07132');
       block(u,y-73,36,15,63,2.3,'#d66c27');
       block(u,y-53,40,5,11,7,'#e1e0d5');
@@ -259,6 +264,10 @@ function createCity(scene,coast) {
     block(x,y-105,2,191,26,6.2,'#303f4d');
     block(x-73,y-105,11,18,21,14,'#e9e6db');
     for(let i=0;i<13;i++)block(x-55+i*11,y-105,8.5,10.4,19,6,i%3===0?'#a05642':'#5b767a');
+  }
+  if(typeof cityObstructionLights==='function'){
+    dockBeacons.push({x:-963,y:-538,z:13.2});
+    cityObstructionLights(scene,dockBeacons,coast.uniforms?.uAnalysis);
   }
   const colorMat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.91});
   const lanes=new THREE.BufferGeometry();
@@ -269,6 +278,41 @@ function createCity(scene,coast) {
   roads.receiveShadow=true;
   scene.add(roads);
   const boxes=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial(),details.length);
+  // Light the loading dock from gantry and apron lamps using the existing
+  // instanced geometry. No extra shadow passes per floodlight.
+  if(typeof cityRadiance!=='undefined'&&coast.uniforms){
+    boxes.material.onBeforeCompile=shader=>{
+      shader.uniforms.uPierLights=cityRadiance.uLights;
+      shader.uniforms.uInspection=coast.uniforms.uAnalysis;
+      shader.vertexShader='varying vec3 portPos;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        portPos=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+      `);
+      shader.fragmentShader='uniform float uPierLights,uInspection; varying vec3 portPos;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        if(uPierLights>.001&&uInspection<.5){
+          vec3 p=portPos;
+          vec2 wharf=p.xz-vec2(817.,475.);
+          if(abs(wharf.x)<135.&&abs(wharf.y)<120.){
+            float along=abs(mod(wharf.x+23.5,47.)-23.5);
+            float spot=length(vec2(along,wharf.y-69.));
+            float apron=length(vec2(along,wharf.y+83.));
+            float pin=1.-smoothstep(1.1,4.5,length(vec3(along,wharf.y-95.,p.y-34.65)));
+            float high=1.-smoothstep(1.1,4.3,length(vec3(along,wharf.y+83.,p.y-22.)));
+            vec3 workLight=vec3(1.,.54,.185)*(.027+.48*exp(-.0027*spot*spot)+pin);
+            workLight+=vec3(.58,.78,1.)*(.26*exp(-.0023*apron*apron)+.93*high);
+            totalEmissiveRadiance+=workLight*uPierLights*(.17+.83*diffuseColor.rgb);
+          }
+          vec2 pier=p.xz-vec2(-952.,454.);
+          if(abs(pier.x)<125.&&abs(pier.y)<105.){
+            float quay=abs(mod(pier.x+103.,48.)-24.);
+            float dist=length(vec2(quay,pier.y+78.));
+            totalEmissiveRadiance+=vec3(.41,.207,.074)*exp(-.0027*dist*dist)*uPierLights;
+          }
+        }
+      `);
+    };
+  }
   const instance=new THREE.Object3D();
   details.forEach(({x,y,z,w,d,h,color,angle},i)=>{
     instance.position.set(x,z,-y);

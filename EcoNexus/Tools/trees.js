@@ -73,20 +73,23 @@ function makeCanopyAtlas() {
     }
 
     // Vary width, crown offset and the lobes of the six broadleaf profiles.
-    const branches = 12 + Math.floor(random() * 7);
+    const branches = 10 + Math.floor(random() * 7);
     const axis = random() * Math.PI;
     const lean = (random()-.5)*11;
-    const ratio = [.92,.81,1.,.77,.95,.87][tile];
+    const ratio = [.94,.78,1.,.69,.95,.84][tile];
     for (let branch = 0; branch < branches; branch++) {
       const angle = branch * 2.39996 + random() * 0.7;
       const lobe=.5+.5*Math.sin(angle*(3+tile%3)+axis);
-      const reach = Math.sqrt(branch / branches) * (30+10*lobe+random()*5);
+      const reach = Math.sqrt(branch / branches) * (31+12*lobe+random()*4);
       const x = 64 + ratio*Math.cos(angle)*reach + lean*Math.sin(angle);
       const y = 64 + Math.sin(angle)*reach;
       const z = Math.sqrt(46 * 46 - reach * reach) * 0.61 + random() * 13;
-      const size = 10 + 7 * random();
-      const tint = 0.72 + random() * 0.49;
-      cluster(x, y, z, size*.86, tint * 0.63);
+      const size = 10 + 6 * random();
+      const tint = 0.67 + random() * 0.57;
+      cluster(x, y, z, size*.81, tint * 0.58);
+      // Deep, shaded foliage connects the main limbs to the centre of
+      // the crown. Open skylight remains visible between the twig tips.
+      cluster(x*.57+27.52,y*.57+27.52,z*.6,size*.95,tint*.53);
       for (let sprig = 0; sprig < 20; sprig++) {
         const azimuth = random() * Math.PI * 2;
         const dist = Math.sqrt(random());
@@ -96,7 +99,7 @@ function makeCanopyAtlas() {
         cluster(x + dx, y + dy, z + dz, 2.45 + random() * 5, tint);
         if(sprig%3===0){
           // Separate small twigs near the rim instead of one smooth canopy.
-          cluster(x+dx*1.38,y+dy*1.38,z+dz,1.8+random()*2.9,tint*.93);
+          cluster(x+dx*1.42,y+dy*1.42,z+dz,1.5+random()*2.4,tint*.93);
         }
       }
     }
@@ -136,14 +139,18 @@ function shadeCanopy(shader) {
     float incident = max(0.0, dot(leafNormal, sun));
     float rim=1.-leafNormal.z;
     float transmission=max(.0,-sun.z)*rim*rim;
-    vec3 light = vec3(.24,.345,.49) + vec3(1.18,1.06,.79) * uSkyTint * incident;
-    light+=vec3(.86,.84,.23)*transmission*leaves.b;
+    vec3 light = vec3(.172,.253,.36) + vec3(1.36,1.25,.90) * uSkyTint * incident;
+    light+=vec3(.98,.92,.31)*transmission*leaves.b;
     light*=mix(vec3(.72,.81,.91),vec3(1.07,1.03,.93),leaves.b);
     light=mix(vec3(.019,.041,.079),light,uLightDay);
     // Diffuse skylight reaches the top of a crown more strongly than the understory.
     float slope = 1. - abs(viewMatrix[1].z);
-    float bounce = mix(1., .62 + .49 * smoothstep(.10,.92,fract(vMapUv.y*2.)), slope);
-    diffuseColor.rgb *= light * bounce * (0.25 + 1.07 * leaves.b);
+    float bounce = mix(1., .47 + .73 * smoothstep(.08,.92,fract(vMapUv.y*2.)), slope);
+    // Subsurface light filters through thin branch tips, giving warm
+    // highlights above a cool, shaded understory at an oblique angle.
+    float tip = smoothstep(.46,.97,leaves.b);
+    light*=mix(vec3(.69,.79,.97),vec3(1.08,1.02,.94),tip);
+    diffuseColor.rgb *= light * bounce * (0.20 + 1.22 * leaves.b);
     diffuseColor.a *= leaves.a;
   `);
 }
@@ -221,8 +228,8 @@ function treeBatch(scene, points, capacity, useLod = false) {
       `);
   };
   const trunks = new THREE.InstancedMesh(trunkShape, bark, capacity);
-  const colors = ['#354f39', '#435948', '#4b683e', '#60744a',
-                  '#465d3b', '#637242', '#305045', '#758048'];
+  const colors = ['#354b42', '#47594e', '#485e45', '#566846',
+                  '#495c43', '#64744e', '#3d594b', '#717d55'];
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
   function writeTree(p, i) {
@@ -246,7 +253,7 @@ function treeBatch(scene, points, capacity, useLod = false) {
       // Correlated stands break up the evenly speckled look at city scale.
       const stand = Math.sin(.027*p.x+.016*p.y) + Math.sin(.019*p.y-.006*p.x);
       const palette = stand>.55 ? 4 : stand<-.45 ? 0 : 2;
-      color.set(colors[seed&8 ? palette+((seed>>>19)&3) : (seed>>>19)&7]);
+      color.set(colors[seed&24 ? palette+((seed>>>19)&3) : (seed>>>19)&7]);
     }
     crowns.setColorAt(i, color.multiplyScalar((.78+((seed>>>22)&255)/840)*(1-.33*THREE.MathUtils.smoothstep(p.z,27,76))));
     matrix.makeScale(p.h, p.h, p.h);

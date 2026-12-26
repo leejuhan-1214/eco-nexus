@@ -1,3 +1,50 @@
+// Aviation lamps use a shared day/night signal. A small screen-sized
+// halo keeps the marker visible at aerial scales with no point lights.
+function cityObstructionLights(parent,markers,analysis={value:0}){
+  if(!markers.length||typeof cityRadiance==='undefined')return;
+  const geometry=new THREE.BufferGeometry();
+  const positions=new THREE.BufferAttribute(new Float32Array(markers.length*3),3);
+  geometry.setAttribute('position',positions);
+  const material=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    uniforms:{uLights:cityRadiance.uLights,uAnalysis:analysis},
+    vertexShader:`
+      uniform float uLights,uAnalysis;
+      varying float brightness;
+      void main(){
+        vec4 eye=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*eye;
+        float range=max(.1,-eye.z);
+        brightness=(1.-uAnalysis)*uLights*(1.-smoothstep(4300.,11000.,range));
+        gl_PointSize=clamp(4.8+1420./range,4.8,26.);
+      }`,
+    fragmentShader:`
+      varying float brightness;
+      void main(){
+        vec2 p=gl_PointCoord*2.-1.;
+        float rr=dot(p,p);
+        float halo=exp(-5.3*rr),lens=exp(-38.*rr);
+        vec3 energy=vec3(1.,.021,.007)*halo*.38+vec3(1.,.26,.08)*lens;
+        gl_FragColor=vec4(energy,brightness);
+        #include <colorspace_fragment>
+      }`
+  });
+  const lamps=new THREE.Points(geometry,material);
+  lamps.name='Obstruction lights';
+  function update(hidden){
+    let n=0;
+    for(const p of markers){
+      if(p.plotId>=0 && hidden.has(p.plotId))continue;
+      positions.setXYZ(n++,p.x,p.z,-p.y);
+    }
+    geometry.setDrawRange(0,n);
+    positions.needsUpdate=true;
+  }
+  update(new Set());
+  geometry.computeBoundingSphere();
+  parent.add(lamps);
+  return update;
+}
 function buildStreets(scene,graph,coast,block,segment){
   const {nodes,edges,spans}=graph;
   const verts=[],coords=[],distance=[],faces=[];
@@ -97,6 +144,9 @@ function buildStreets(scene,graph,coast,block,segment){
       if(i>=2)faces.push(k,k+i-1,k+i);
     }
   }
+  // A horizontal strip flickers at oblique angles. A three-sided stay
+  // retains a cross-section when the viewpoint is level with the deck.
+  const stays=[],towerLights=[];
   for(const {path,width,cable,angle} of spans){
     if(!cable||path.length<12)continue;
     const ux=-Math.sin(angle),uy=Math.cos(angle),count=Math.min(Math.floor(path.length*.14),8);
@@ -106,14 +156,42 @@ function buildStreets(scene,graph,coast,block,segment){
       for(const s of [-1,1]){
         const x=n.x+ux*r*s,y=n.y+uy*r*s;
         block(x,y,n.z+height*.5-1,3.55,2.1,height+6,'#e8e5d9',angle);
+        towerLights.push({x,y,z:n.z+height+2.6});
         for(let j=-count;j<=count;j++)if(j){
           const q=nodes[path[i+j]],m=height*(.57+.41*Math.abs(j)/count);
-          segment(x,y,n.z+m,q.x+ux*r*s,q.y+uy*r*s,q.z+.6,.45,'#b7babe');
+          stays.push([new THREE.Vector3(x,n.z+m,-y),
+            new THREE.Vector3(q.x+ux*r*s,q.z+.6,-q.y-uy*r*s)]);
         }
       }
       block(n.x,n.y,n.z+height-1,3.35,r*2,2.3,'#d7e0e2',angle);
       block(n.x,n.y,n.z+height*.42,2.5,r*2,2.65,'#d7e0e2',angle);
     }
+  }
+  cityObstructionLights(scene,towerLights,coast.uniforms?.uAnalysis);
+  if(stays.length){
+    const material=new THREE.MeshLambertMaterial({
+      color:'#9fa9af',transparent:true,depthWrite:false
+    });
+    // Filter the coverage when a stay occupies less than a screen pixel.
+    // Distant bridges keep the towers and road deck as their silhouette.
+    material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        diffuseColor.a*=1.-smoothstep(470.,3100.,1./gl_FragCoord.w);
+        #include <opaque_fragment>
+      `);
+    };
+    const cables=new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(.192,.192,1,3,1,true),material,stays.length);
+    const frame=new THREE.Object3D(),up=new THREE.Vector3(0,1,0);
+    stays.forEach(([a,b],index)=>{
+      frame.position.lerpVectors(a,b,.5);
+      frame.scale.y=a.distanceTo(b);
+      frame.quaternion.setFromUnitVectors(up,b.sub(a).normalize());
+      frame.updateMatrix();
+      cables.setMatrixAt(index,frame.matrix);
+    });
+    cables.name='Bridge stays';
+    scene.add(cables);
   }
   const mains=edges.filter(e=>e.width===15&&nodes[e.a].x<730&&nodes[e.a].x>=155&&nodes[e.a].y<730);
   for(const n of createDrainNetwork(cells)){
@@ -159,8 +237,14 @@ function buildStreets(scene,graph,coast,block,segment){
         vec4 grit=texture2D(roadNoise,roadPos*.045);
         float broad=texture2D(roadNoise,roadPos*.0006).r;
         float aggregate=texture2D(roadNoise,roadPos*.129).b;
-        vec3 paint=vec3(.235,.25,.267)*(.67+.24*grit.b+.25*broad+.18*aggregate);
+        // Aged asphalt scatters more sky light than recently resurfaced
+        // lanes. Vary the binder by district, independently of the grain.
+        float oxidation=smoothstep(.23,.8,broad*.63+grit.r*.37);
+        vec3 paint=mix(vec3(.251,.268,.285),vec3(.368,.359,.346),oxidation)*
+          (.73+.22*grit.b+.10*broad+.17*aggregate);
         vec2 spanRoad=max(vec2(.025),fwidth(road.xy));
+        vec2 tangent=vec2(dFdx(road.x),dFdy(road.x));
+        float directionJ=dot(tangent,vec2(dFdx(distanceJ),dFdy(distanceJ)));
         float r=road.z*.5;
         float d=abs(road.y);
         float grain=grit.b-.5;
@@ -185,7 +269,11 @@ function buildStreets(scene,graph,coast,block,segment){
           // through the paint. Filter patch edges at aerial distances.
           float edge=1.-smoothstep(.28,.41+spanRoad.y*.14,abs(lateral/laneWidth-.24));
           float pavementRepair=smoothstep(.57,.67,grit.r)*edge*fine;
-          paint*=1.-.12*tracks*fine-.15*pavementRepair;
+          paint*=1.-.14*tracks*fine-.16*pavementRepair;
+          // Small tar repairs and cut lines are readable only near eye level.
+          float fracture=abs(grit.g+.28*grit.r-.61);
+          float tar=1.-smoothstep(.006,.018,fracture);
+          paint*=1.-.25*tar*smoothstep(.48,.71,grit.b)*(1.-smoothstep(.06,.46,spanRoad.y));
           float film=clamp(.28+.48*grit.g+.35*tracks*fine,0.,1.)*uRoadWet;
           paint*=mix(vec3(1.),vec3(.68,.73,.79),film);
           paint*=1.-.37*smoothstep(r-.58,r,d);
@@ -200,6 +288,18 @@ function buildStreets(scene,graph,coast,block,segment){
             dash*=road.z>=12.?mix(.575,dashPhase,axialVisibility):0.;
             float stop=road.z>8.?stripeCoverage(distanceJ-3.88,.47,spanRoad.x)*axialVisibility:0.;
             float marking=max(max(dash,stop),shoulder);
+            if(road.z>=11. && distanceJ>8. && distanceJ<13. && spanRoad.x<.57){
+              // An approach is a right-hand lane whose junction distance
+              // decreases along travel. Never stamp arrows on the exits.
+              if(directionJ*road.y>.0){
+                float alongArrow=distanceJ-9.0;
+                float stem=stripeCoverage(lateral,.17,spanRoad.y)*
+                  stripeCoverage(alongArrow-1.92,2.23,spanRoad.x);
+                float head=stripeCoverage(lateral,clamp(alongArrow*.97,0.,1.),spanRoad.y)*
+                  stripeCoverage(alongArrow-.57,1.13,spanRoad.x);
+                marking=max(marking,max(stem,head)*(1.-smoothstep(.21,.57,max(spanRoad.x,spanRoad.y))));
+              }
+            }
             paint=mix(paint,vec3(.86,.873,.825),age*marking);
           }else if(distanceJ>.7&&distanceJ<3.1&&d<r-.33&&road.z>=8.){
             float zebra=stripeCoverage(mod(road.y+.2,1.13)-.27,.54,spanRoad.y);
@@ -211,7 +311,7 @@ function buildStreets(scene,graph,coast,block,segment){
           float widthFromCurb=d-r;
           float joint=abs(mod(road.x+.6,1.2)-.6);
           float pavers=abs(mod(widthFromCurb+.2,.4)-.2);
-          paint=vec3(.495,.487,.456)*(.79+.17*grit.g+.18*broad-.13*uRoadWet);
+          paint=vec3(.536,.522,.481)*(.79+.17*grit.g+.18*broad-.13*uRoadWet);
           paint*=1.-(1.-smoothstep(0.,.045,min(joint,pavers)))*.24*(1.-distanceFade);
           float curb=stripeCoverage(widthFromCurb-.115,.22,spanRoad.y);
           paint=mix(paint,vec3(.655,.654,.618),curb);

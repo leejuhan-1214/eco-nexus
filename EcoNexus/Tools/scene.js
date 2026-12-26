@@ -59,7 +59,12 @@ function initialize() {
   const marine=createMarine(effects,coast,city.graph);
   const daylight=createDaylight(scene,effects,city,coast,sun,skyLight,renderer,traffic);
   function updateLighting(){
-    daylight.sync(envSettings(),layout,windMode||regionMode||climateMode||airMode||editor.active,
+    const settings={...envSettings()};
+    // Time comparison is local to the photograph. Do not invalidate a
+    // saved plan or rerun the heat model just to preview shadows.
+    const hour=el('cameraLight').value;
+    if(hour!=='')Object.assign(settings,{hour:Number(hour),autoSun:true});
+    daylight.sync(settings,layout,windMode||regionMode||climateMode||airMode||editor.active,
       stormMode?stormCover:0);
   }
   let ferryMode=false, seaTime=0;
@@ -136,7 +141,9 @@ function initialize() {
   // buildings on animation frames that reuse the same camera and landscape.
   const composite=new THREE.Scene();
   const backdropMaterial=new THREE.ShaderMaterial({
-    uniforms:{image:{value:null},depth:{value:null},pixel:{value:new THREE.Vector2()}},depthFunc:THREE.AlwaysDepth,
+    uniforms:{image:{value:null},depth:{value:null},pixel:{value:new THREE.Vector2()},
+      cameraBasis:{value:new THREE.Matrix3()},eye:{value:cam.position},lens:{value:new THREE.Vector2()},
+      daylight:cityRadiance.uLightDay,solar:cityRadiance.uSolarDir,overcast:coast.uniforms.uCloudCover},depthFunc:THREE.AlwaysDepth,
     vertexShader:`
       varying vec2 texCoord;
       void main(){
@@ -146,11 +153,15 @@ function initialize() {
     fragmentShader:`
       varying vec2 texCoord;
       uniform sampler2D image,depth;
-      uniform vec2 pixel;
+      uniform vec2 pixel,lens;
+      uniform vec3 eye,solar;
+      uniform mat3 cameraBasis;
+      uniform float daylight,overcast;
       void main(){
         vec3 c=texture2D(image,texCoord).rgb;
         float d=texture2D(depth,texCoord).r;
         if(pixel.x>0.){
+          float meters=21500./(21500.-21498.9*d)*1.1;
           // Cap subpixel shimmer on distant rails, facades and lane markings.
           vec2 offset=pixel*vec2(.38,.38);
           vec3 average=(texture2D(image,texCoord+offset).rgb+texture2D(image,texCoord-offset).rgb+
@@ -164,10 +175,56 @@ function initialize() {
           vec4 proximity=(d-adjacent)/max(.0002,1.000051-d);
           vec4 weight=smoothstep(.002,.016,proximity)*(1.-smoothstep(.04,.22,proximity));
           c*=1.-.121*dot(weight,vec4(1.));
-          // Fine midtone contrast and subtle lens falloff on the city only.
-          vec2 dc=texCoord-.5;
-          c*=1.-.19*dot(dc,dc);
-          c*=mix(vec3(.90,.95,1.025),vec3(1.095,1.058,1.028),smoothstep(.012,.38,dot(c,vec3(.25,.63,.12))));
+          // Filter by opposing depth samples so flat slopes stay lit.
+          vec2 diag=pixel*clamp(2550./meters,1.75,6.)*.707;
+          vec2 crossDir=vec2(diag.x,-diag.y);
+          vec4 samples=vec4(texture2D(depth,texCoord+diag).r,texture2D(depth,texCoord-diag).r,
+            texture2D(depth,texCoord+crossDir).r,texture2D(depth,texCoord-crossDir).r);
+          vec4 delta=(d-samples)/max(.00006,1.000051-d);
+          vec2 cavity=max(vec2(0.),delta.xz+delta.yw);
+          vec2 contact=smoothstep(.003,.031,cavity)*(1.-smoothstep(.06,.24,cavity));
+          c*=1.-.137*dot(contact,vec2(1.));
+
+          // Reconstruct the camera ray and height from the cached city depth.
+          vec3 ray=cameraBasis*vec3((texCoord*2.-1.)*lens,-1.);
+          vec3 world=eye+meters*ray;
+          float rangeM=meters*length(ray);
+          float air=1.-exp(-.00009*max(0.,rangeM-580.));
+          float silver=pow(max(dot(normalize(ray),solar),0.),5.);
+          vec3 scatter=mix(vec3(.38,.616,.88),vec3(.975,.84,.64),silver*.84);
+          float mountain=smoothstep(60.,610.,world.y);
+          float noon=daylight*(1.-.88*overcast);
+          float mist=air*(.157+.183*mountain);
+          float luma=dot(c,vec3(.2126,.7152,.0722));
+          vec3 lit=mix(vec3(luma),c,1.108);
+          lit*=mix(vec3(.79,.91,1.015),vec3(1.15,1.12,1.065),smoothstep(.008,.235,luma));
+          lit=max(vec3(.001),lit-.005);
+          float urbanRange=smoothstep(500.,2650.,rangeM)*(1.-mountain);
+          lit*=1.+urbanRange*(.19+.16*smoothstep(.04,.22,luma));
+          // More blue light reaches distant valleys than exposed ridges.
+          vec3 highAir=vec3(.40,.628,.94);
+          float valleys=smoothstep(2750.,7200.,rangeM)*(1.-smoothstep(130.,640.,world.y));
+          lit=mix(lit,highAir,valleys*.088);
+          lit+=.14*max(vec3(0.),c-average);
+          lit=mix(lit,scatter,mist);
+          lit*=1.-.22*dot(texCoord-.5,texCoord-.5);
+          float geometry=1.-smoothstep(.999994,1.,d);
+          c=mix(c,lit,noon*geometry);
+          // Lift shaded facades as direct sunlight fades. Keep a soft
+          // shoulder on bright windows, headlights and sky reflections.
+          float lowSun=1.-smoothstep(.04,.65,solar.y);
+          float evening=lowSun*(1.-smoothstep(.09,.46,luma));
+          float gain=mix(.274,.146,daylight)*evening*(1.-.8*overcast);
+          c*=1.+gain*geometry;
+          c+=vec3(.026,.018,.012)*evening*daylight*urbanRange*geometry;
+          // A very small night halo around emissive windows and pier lights.
+          if(daylight<.98){
+            vec2 streak=pixel*vec2(3.,1.5);
+            vec3 glow=texture2D(image,texCoord+streak).rgb+texture2D(image,texCoord-streak).rgb;
+            glow+=texture2D(image,texCoord+vec2(-streak.y,streak.x)).rgb;
+            glow+=texture2D(image,texCoord+vec2(streak.y,-streak.x)).rgb;
+            c+=max(vec3(0.),glow-.13)*.056*(1.-daylight);
+          }
         }
         gl_FragColor=vec4(c,1.);
         gl_FragDepth=d;
@@ -217,7 +274,11 @@ function initialize() {
         renderer.setRenderTarget(null);
         needsBackground=false;
       }
-      backdropMaterial.uniforms.pixel.value.set(budget?0:1/w,1/h);
+      const photo=traffic.group.visible&&!stormMode&&!budget&&coast.uniforms.uStudy.value===0;
+      backdropMaterial.uniforms.pixel.value.set(photo?1/w:0,1/h);
+      const optics=backdropMaterial.uniforms;
+      optics.cameraBasis.value.setFromMatrix4(cam.matrixWorld);
+      optics.lens.value.set(1/cam.projectionMatrix.elements[0],1/cam.projectionMatrix.elements[5]);
       renderer.render(composite,cam);
     }else{
       renderer.render(scene,cam);
@@ -235,11 +296,70 @@ function initialize() {
     el('notice').hidden=false;
     if(duration) noteTimeout=setTimeout(()=>el('notice').hidden=true,duration);
   }
+  // Keep navigation controls outside WebGL so photos contain just the city.
+  const cameraBar=el('cameraBar');
+  let orbit=false,shoot=false;
+  function orbiting(active){
+    const changed=orbit!==active;
+    orbit=active;
+    el('cameraOrbit').setAttribute('aria-pressed',String(active));
+    el('cameraOrbit').textContent=active?'회전 정지':'자동 회전';
+    if(changed)resize();
+  }
+  function photoMode(on){
+    orbiting(false);
+    if(on){
+      unfollow();
+      marker.visible=false;
+    }else{
+      el('cameraLight').value='';
+      el('cameraLens').value=String(defaultLens);
+      setLens();
+      updateLighting();
+      inspect();
+    }
+    document.body.classList.toggle('photograph',on);
+    cameraBar.hidden=!on;
+    el('photo').setAttribute('aria-pressed',String(on));
+    el(on?'cameraExit':'photo').focus({preventScroll:true});
+    repaint();
+  }
+  const defaultLens=cam.fov;
+  function setLens(){
+    cam.fov=Number(el('cameraLens').value);
+    cam.updateProjectionMatrix();
+    repaint();
+  }
+  el('cameraLens').onchange=setLens;
+  el('cameraLight').onchange=()=>{updateLighting();repaint();};
+  el('photo').onclick=()=>photoMode(true);
+  el('cameraExit').onclick=()=>photoMode(false);
+  el('cameraOrbit').onclick=()=>orbiting(!orbit);
+  el('cameraSave').onclick=()=>{
+    shoot=true;
+    if(orbit)resize();else repaint();
+  };
+  function exportFrame(){
+    shoot=false;
+    canvas.toBlob(blob=>{
+      if(!blob){el('cameraSave').textContent='다시 저장';return;}
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(blob);
+      link.download='ECO-NEXUS-'+el('district').value+'-'+Date.now()+'.png';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    },'image/png');
+    if(orbit)resize();
+  }
   function draw(now) {
     pending=false;
     const automatic=!editor.active&&windMode&&!paused&&wind?.group.visible;
     const dt=Math.min(.16,Math.max(0,(now-lastRender)/1000));
     lastRender=now;
+    if(orbit){
+      yaw+=dt*.041;
+      needsBackground=true;
+    }
     const urbanView=!editor.active&&!airMode&&!windMode&&!climateMode&&!regionMode;
     traffic.group.visible=urbanView;
     const running=urbanView&&!trafficPaused&&!document.querySelector('dialog[open]');
@@ -275,7 +395,8 @@ function initialize() {
     const landZ=coast.ground(cam.position.x,-cam.position.z);
     cam.position.y=Math.max(cam.position.y,landZ+(following?1.8:6));
     cam.lookAt(target);
-    scene.fog.density=clearDensity*Math.min(1,4780/distance);
+    const photo=urbanView&&!stormMode&&!budget&&coast.uniforms.uStudy.value===0;
+    scene.fog.density=(photo ? .000056 : clearDensity)*Math.min(1,4780/distance);
     span=distance*2*Math.tan(THREE.MathUtils.degToRad(cam.fov/2));
     const north=Math.atan2(Math.sin(yaw),Math.cos(yaw)*Math.sin(pitch));
     el('compass').firstElementChild.style.transform='rotate('+north+'rad)';
@@ -293,7 +414,8 @@ function initialize() {
       daylight.animate(seaTime);
     }
     renderView();
-    if(automatic || raining || driving || dispersing) repaint(false);
+    if(shoot)exportFrame();
+    if(automatic || raining || driving || dispersing || orbit) repaint(false);
   }
   function repaint(updateScene=true){
     if(updateScene)needsBackground=true;
@@ -305,15 +427,17 @@ function initialize() {
   function resize(){
     cam.aspect=innerWidth/innerHeight;
     cam.updateProjectionMatrix();
-    renderer.setPixelRatio(following?Math.min(devicePixelRatio,budget?.6:1):budget?Math.min(devicePixelRatio,.8):Math.min(1.65,devicePixelRatio));
+    // Reduce fill rate while orbiting. Still photos use the selected quality.
+    const touring=orbit&&!shoot;
+    renderer.setPixelRatio(touring?Math.min(devicePixelRatio,budget?.64:1):following?Math.min(devicePixelRatio,budget?.6:1):budget?Math.min(devicePixelRatio,.8):Math.min(1.65,devicePixelRatio));
     renderer.setSize(innerWidth,innerHeight);
     editor.resize();
     repaint();
   }
   function resetPose(){
     const small=Math.min(1,innerWidth/innerHeight/.97);
-    target.set(554,24,390);
-    yaw=-.49;pitch=.493;distance=3740/small;
+    target.set(190,51,-530);
+    yaw=0.615;pitch=0.454;distance=3720/small;
     el('district').value='panorama';
   }
   function unfollow(){
@@ -327,7 +451,7 @@ function initialize() {
     resize();
   }
   const travel={
-    haven:[500,8,-610,-.36,.32,796],metro:[110,45,55,-.26,.84,8600],core:[367,15,300,-.32,.86,1180],
+    archipelago:[554,24,-390,-.49,.493,3740],harbourAir:[474,33,190,.34,.56,2820],haven:[500,8,-610,-.36,.32,796],metro:[110,45,55,-.26,.84,8600],core:[367,15,300,-.32,.86,1180],
     tower:[752,62,219,-.72,.39,585],bridge:[-100,28,280,-.83,.36,630],
     shore:[1320,36,-1600,-.5,.46,1480],west:[-2630,40,60,.36,.5,1910],
     east:[2810,45,615,-.42,.55,1900],road:[410,9,270,-.157,.526,91],walk:[410,9.5,270,.045,.219,37]
@@ -613,7 +737,7 @@ function initialize() {
     renderer.shadowMap.needsUpdate=true;
     lab.beforeEdit();
     const broad=!airMode&&!stormMode&&!climateMode&&!windMode&&!regionMode&&
-      ['panorama','metro','east','west','shore','haven','ferry'].includes(el('district').value);
+      ['panorama','archipelago','harbourAir','metro','east','west','shore','haven','ferry'].includes(el('district').value);
     editor.open(broad?'city':activeScope());
     updateLighting();
     repaint();
@@ -669,6 +793,7 @@ function initialize() {
   function mode(next){
     if(el(next).getAttribute('aria-pressed')==='true')return;
     unfollow();
+    if(!cameraBar.hidden)photoMode(false);
     if(!airMode&&!windMode&&!stormMode&&!climateMode&&!regionMode)landscapePose={target:target.clone(),yaw,pitch,distance};
     ++calculationToken;
     clearTimeout(noteTimeout);
@@ -768,6 +893,7 @@ function initialize() {
   };
   canvas.oncontextmenu = e=>e.preventDefault();
   canvas.onpointerdown = e=>{
+    if(orbit)orbiting(false);
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,button:e.button});
     dragged=pointers.size>1;
@@ -792,7 +918,7 @@ function initialize() {
     }
   };
   canvas.onpointerup=e=>{
-    if(pointers.has(e.pointerId) && !dragged && e.button===0) pickCell(e);
+    if(cameraBar.hidden && pointers.has(e.pointerId) && !dragged && e.button===0) pickCell(e);
     pointers.delete(e.pointerId);
   };
   canvas.onpointercancel=e=>pointers.delete(e.pointerId);
@@ -813,7 +939,12 @@ function initialize() {
   window.addEventListener('keydown',e=>{
     if(editor.active){editor.key(e);return;}
     if(document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if(!cameraBar.hidden){
+      if(e.key==='Escape'||e.key.toLowerCase()==='p')photoMode(false);
+      return;
+    }
     if(e.target?.matches?.('input[type=number],select'))return;
+    if(e.key.toLowerCase()==='p'&&el('photo').getClientRects().length){photoMode(true);return;}
     const speed=span*.04;
     const actions = {
       '1':()=>choose(0),'2':()=>choose(1),'3':()=>choose(2),

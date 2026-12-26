@@ -4,10 +4,10 @@ function createArchitecture(scene, buildings) {
   group.name = 'Coastal city';
   scene.add(group);
   const analysisMode = {value: 0};
-  const concrete = ['#f6efe1', '#e1e2de', '#dfc5a6', '#bac6d3', '#f8faf3', '#cdbca8', '#e7c8bc'];
-  const office = ['#b4c2ca', '#ebe7db', '#c4cdcf', '#fbf9f2', '#758693', '#dcb894', '#ad795d'];
-  const glazing = ['#d5e1e5', '#82b3c8', '#93beb9', '#8ba5b0', '#cbb59c', '#8494ad',
-                   '#516f7c','#bba08b','#719698','#597287','#cbd1c9','#53626e'];
+  const concrete = ['#f6efe1', '#e1e2de', '#dfc5a6', '#cad0d9', '#f8faf3', '#dbccbc', '#eddbcb'];
+  const office = ['#bdc9ce', '#f5f3ea', '#c4cdcf', '#fbf9f2', '#81929c', '#dfccad', '#b19484'];
+  const glazing = ['#e9eff0', '#a8bfcd', '#afc4bf', '#cfd5d3', '#d7c9b1', '#a2afc0',
+                   '#516f7c','#bda894','#9fbcbe','#627e91','#d9d8d0','#546873'];
   const brick = ['#cd8366','#a9654c','#bc9476','#c3ada1','#9c6559','#d1ad98'];
   const steel = ['#b6cbd0','#ebebdf','#8b9eae','#e1d3b7','#9bada7'];
   const metal = ['#305677','#6598af','#807b71','#d1d6d3','#9a4f3e','#366875'];
@@ -220,6 +220,37 @@ function createArchitecture(scene, buildings) {
   }
   const details=detailSheet();
 
+  // A metre-scaled skyline shared by every glazed surface. Each sample is
+  // the highest occupied roof at a 10 m texel centre. Rebuild on lot edits
+  // so demolished buildings also disappear from neighbouring reflections.
+  const skylineSize = 1024;
+  const roofField = new Uint8Array(skylineSize * skylineSize);
+  const skylineMap = new THREE.DataTexture(roofField, skylineSize, skylineSize, THREE.RedFormat);
+  skylineMap.magFilter = skylineMap.minFilter = THREE.LinearFilter;
+  function refreshSkyline(removed) {
+    roofField.fill(0);
+    for (const b of buildings) {
+      const id = b.cell >= 0 ? b.cell : b.plotId;
+      if (id >= 0 && removed.has(id)) continue;
+      const cx = (b.x - 320) / 10 + skylineSize / 2 - .5;
+      const cy = (320 - b.y) / 10 + skylineSize / 2 - .5;
+      const c = Math.cos(b.angle || 0), s = Math.sin(b.angle || 0);
+      const radius = Math.hypot(b.w, b.d) / 20;
+      const top = Math.min(255, Math.round((b.base + b.h) * .8));
+      const x1 = Math.min(skylineSize-1, Math.floor(cx+radius));
+      const y1 = Math.min(skylineSize-1, Math.floor(cy+radius));
+      for (let y = Math.max(0, Math.ceil(cy-radius)); y <= y1; y++) {
+        for (let x = Math.max(0, Math.ceil(cx-radius)); x <= x1; x++) {
+          const dx = x-cx, dy = y-cy;
+          if (Math.abs(c*dx-s*dy)>b.w/20 || Math.abs(s*dx+c*dy)>b.d/20) continue;
+          const pixel = x + y*skylineSize;
+          roofField[pixel] = Math.max(roofField[pixel],top);
+        }
+      }
+    }
+    skylineMap.needsUpdate = true;
+  }
+  refreshSkyline(new Set());
   function shellMaterial(style) {
     const material = new THREE.MeshStandardMaterial({
       map: facadeSheet(style), roughness:.74
@@ -228,15 +259,18 @@ function createArchitecture(scene, buildings) {
       if(typeof cityRadiance!=='undefined')Object.assign(shader.uniforms,cityRadiance);
       shader.uniforms.uAnalysis = analysisMode;
       shader.uniforms.uBuildingDetails = {value:details};
+      shader.uniforms.uRoofField = {value:skylineMap};
       shader.uniforms.uUse = {value:{tower:1,residential:2,commercial:3,low:4,warehouse:5}[style]||0};
       shader.vertexShader = `
         attribute vec4 moduleSize;
+        varying vec3 vCityPoint;
         varying vec4 vEnvelope;
         varying vec3 vFrontage;
         varying vec2 vLocalUV, vAddress;
       ` + shader.vertexShader.replace('#include <uv_vertex>', `
         #include <uv_vertex>
         float variant = floor(moduleSize.w);
+        vCityPoint = (instanceMatrix * vec4(position,1.)).xyz;
         float foundation = 2.*fract(moduleSize.w);
         float bays = mix(moduleSize.x, moduleSize.y, abs(normal.x));
         float level = position.y+.5;
@@ -256,6 +290,15 @@ function createArchitecture(scene, buildings) {
           return fract((q.x+q.y)*q.z);
         }
         uniform sampler2D uBuildingDetails;
+        uniform sampler2D uRoofField;
+        varying vec3 vCityPoint;
+        float cityObstruction(vec3 ray,float distanceM) {
+          vec3 point = vCityPoint+ray*distanceM;
+          vec2 at = (point.xz-vec2(320.,-320.))/10240.+.5;
+          float height = texture2D(uRoofField,at).r*318.75;
+          float spread = 2.+.047*distanceM;
+          return smoothstep(-spread,spread,height-point.y)*smoothstep(0.,6.,height);
+        }
         varying vec4 vEnvelope;
         varying vec3 vFrontage;
         varying vec2 vLocalUV, vAddress;
@@ -414,12 +457,45 @@ function createArchitecture(scene, buildings) {
               diffuseColor.rgb*=1.-.38*frame*trimVisibility;
             }
           }
+          // Structural bays remain visible beyond the distance at which a
+          // single pane disappears. Use full-height piers on some towers,
+          // limestone reveals on others, with softer edges at a distance.
+          if(isWall>.5 && uUse<3.5 && clearance>3.8 && wallPixel<.27){
+            float relief=(1.-smoothstep(.075,.27,wallPixel))*smoothstep(6.,17.,vEnvelope.y);
+            float cadence=family==0.?4.:family==1.?2.:family==2.?5.:3.;
+            float bayPhase=fract(panel.x/cadence);
+            float widthBay=footprint.x/cadence;
+            float baySide=min(bayPhase,1.-bayPhase);
+            float widthPier=(uUse==1.?.018:.045)+.045*tenant;
+            float fin=1.-smoothstep(widthPier*.49,widthPier+widthBay*.53,baySide);
+            float returnShade=1.-smoothstep(widthPier,widthPier+.075+widthBay*.4,baySide);
+            float amount=relief*(uUse==1.?step(.35,tenant):.82);
+            vec3 stonePier=mix(vec3(.32,.36,.37),vec3(.83,.78,.67),facadeBand);
+            if(uUse==1.&&family==1.)stonePier=vec3(.042,.063,.074);
+            diffuseColor.rgb*=1.-amount*.41*returnShade;
+            diffuseColor.rgb=mix(diffuseColor.rgb,stonePier,fin*amount*.86);
+            windowMask*=1.-fin*amount;
+          }
           // Soft rain tracks on sills, local variations in glazing and stone.
           if(isWall>.5 && trimVisibility>.03){
             float streak=roomSeed(vec2(floor(panel.x*12.),address.x));
             float stain=(1.-smoothstep(.0,.28,fract(panel.y)))*streak;
             float bay=roomSeed(address+floor(panel));
             diffuseColor.rgb*=1.+trimVisibility*((bay-.5)*.21-stain*.19);
+            if(uUse==2.||uUse==3.){
+              // Composite cladding panels are fastened to the opaque
+              // spandrels. Openings and the glass keep their original UV.
+              vec2 jointUV=fract(panel*vec2(2.,3.)+vec2(.0,.18));
+              vec2 seamDistance=min(jointUV,1.-jointUV);
+              vec2 seamSpan=footprint*vec2(2.,3.);
+              vec2 seam=(1.-smoothstep(vec2(.004),vec2(.016)+seamSpan*.56,seamDistance))*
+                (1.-smoothstep(vec2(.045),vec2(.22),seamSpan));
+              float sill=1.-smoothstep(.07,.30,fract(panel.y));
+              float sheltered=1.-.15*sill;
+              float weathering=roomSeed(floor(panel*vec2(2.,3.)+vec2(.0,.18))+address);
+              float cladding=sheltered*(.925+.15*weathering)*(1.-.35*max(seam.x,seam.y));
+              diffuseColor.rgb*=mix(1.,cladding,trimVisibility*(1.-windowMask));
+            }
             if(windowMask>.55 && uUse<4.5){
               vec3 glass=mix(vec3(.84,.91,1.),vec3(1.,.94,.81),roomSeed(address));
               diffuseColor.rgb*=mix(vec3(1.),glass,trimVisibility);
@@ -447,33 +523,50 @@ function createArchitecture(scene, buildings) {
           vec3 toViewer = normalize(vViewPosition);
           vec3 mirrorRay = inverseTransformDirection(reflect(-toViewer,normal),viewMatrix);
           float grazing = 1.-clamp(dot(toViewer,normal),0.,1.);
-          float skyline = .15*mirrorRay.x+.09*mirrorRay.z;
           float paneVariation=(roomSeed(floor(panel)+address)-.5)*trimVisibility;
-          vec3 look=mirrorRay+vec3(.0012*sin(vMapUv.y*49.),.005*cos(vMapUv.x*50.),0.);
-          look.xy+=paneVariation*vec2(.012,.009);
-          // Parallax-concealed highlights on the lit part of the glass.
-          float band=sin(look.x*11.3+look.z*7.6+look.y*17.)*.34+sin(look.z*27.-look.x*6.+look.y*41.)*.25+
-             cos(look.x*39.+look.z*32.+look.y*76.)*.10;
-          float reflectedSky=smoothstep(.15,.60,band);
-          float overCity=1.-smoothstep(-.28,.15,look.y+.24*clearance/max(vEnvelope.y,3.));
-          float row=floor(atan(look.z,look.x)*34.);
-          float roofs=roomSeed(vec2(row,71.5))*.40;
-          float skylineEdge=1.-smoothstep(.01,.032,look.y+clearance*.003-roofs+.18);
-          float lit=smoothstep(.84,1.,dot(look,uSolarDir));
-          float horizon = smoothstep(-.53,.27,mirrorRay.y+.49*vLocalUV.y+skyline);
-          horizon=clamp(horizon+paneVariation*.104,0.,1.);
-          vec3 reflected = mix(vec3(.011,.025,.034),vec3(.235,.407,.54)+.29*reflectedSky,horizon);
-          reflected*=mix(vec3(.82,.915,1.),vec3(1.,.985,.876),tenant);
-          reflected=mix(reflected,vec3(.031,.044,.067)+.11*roofs,skylineEdge*overCity*.68);
-          reflected+=vec3(1.,.89,.68)*(.18*lit+pow(lit,20.));
+          vec3 look=mirrorRay+vec3(paneVariation*.018,.007*sin(panel.x*3.)*trimVisibility,.0);
+          float horizon=smoothstep(-.62,.16,look.y+.36*vLocalUV.y);
+          float skyExposure=smoothstep(8.,118.,vCityPoint.y);
+          float obscured=0.;
+          if(windowMask>.03 && uAnalysis<.5 && uUse<4.5) {
+            // Trace a low-frequency silhouette instead of re-rendering a
+            // reflection camera for each building. Trace only outward rays.
+            vec3 ray=look/max(.32,length(look.xz));
+            obscured=max(cityObstruction(ray,23.),cityObstruction(ray,49.));
+            obscured=max(obscured,.88*cityObstruction(ray,86.));
+            obscured=max(obscured,.66*cityObstruction(ray,156.));
+            obscured*=smoothstep(.05,.42,1.-grazing);
+          }
+          vec3 highSky=mix(vec3(.19,.35,.51),vec3(.39,.57,.69),skyExposure);
+          vec3 reflected=mix(vec3(.042,.052,.063),highSky,horizon);
+          vec3 opposite=mix(vec3(.021,.034,.055),vec3(.11,.13,.14),skyExposure);
+          reflected=mix(reflected,opposite,obscured*.86);
+          float lit=max(0.,dot(look,uSolarDir));
+          // Thin cloud veils brighten upward reflections, while a small
+          // fraction of inclined panes catch a more intense solar glint.
+          reflected+=vec3(1.,.89,.68)*(.26*pow(lit,7.)+1.9*pow(lit,74.))*(1.-obscured);
+          reflected*=mix(vec3(.80,.94,1.035),vec3(1.,.948,.822),tenant);
+          // Some office towers have cobalt low-e coatings, others have
+          // insulated champagne-bronze glazing. A whole address shares
+          // its coating so a change of tenant never changes the material.
+          if(uUse==1.){
+            vec3 lowE=tenant<.28?vec3(.64,.84,1.13):
+              tenant>.81?vec3(1.06,.89,.69):vec3(.965,1.,1.035);
+            reflected*=lowE;
+          }
           #ifdef USE_COLOR
-            reflected *= mix(vec3(1.),vColor.rgb,.79);
+            reflected *= mix(vec3(1.),vColor.rgb,.66);
           #endif
-          float spec=(uUse==1.?.50+.22*facadeBand:.215)+.41*grazing*grazing*grazing;
-          spec*=1.+paneVariation*.21;
+          float spec=(uUse==1.?.47+.29*facadeBand:.238)+.45*grazing*grazing*grazing;
+          spec*=1.+paneVariation*.33;
           reflected*=mix(vec3(.034,.066,.135),uSkyTint,uLightDay);
           totalEmissiveRadiance += reflected * spec * windowMask * (1.-uAnalysis) * ao;
-          if((uLights>.001||trimVisibility>.02) && windowMask>.01 && clearance>.4){
+          // Once a pixel spans several storeys, a single window sample
+          // aliases. Preserve the illuminated floor area and tenant colour
+          // as a soft band, then converge to the average for the whole bay.
+          float aerialGlass=smoothstep(.20,.93,max(footprint.x,footprint.y));
+          float occupancyMask=mix(windowMask,max(windowMask,uUse==1.?.82:uUse==5.?.12:.47),aerialGlass);
+          if((uLights>.001||trimVisibility>.02) && isWall>.5 && occupancyMask>.01 && clearance>.4){
             // An office tends to light a whole floor. Apartments vary by bay.
             float floorLamp=roomSeed(address+floor(panel.y)*vec2(7.11,13.71));
             float room=roomSeed(floor(panel)+address);
@@ -505,10 +598,17 @@ function createArchitecture(scene, buildings) {
               float gain=mix(.068*interior,.53*slat,shade);
               totalEmissiveRadiance+=lining*gain*uLightDay*windowMask*trimVisibility*aperture*(1.-uAnalysis);
             }
-            float radiant=mix(litFraction*(.09+.211*tenant),aperture*occupancy*blinds*interior,trimVisibility);
+            float litBelt=roomSeed(address+vec2(19.,4.)*floor(panel.y/3.));
+            float beltVisibility=1.-smoothstep(.52,3.1,footprint.y);
+            float officeRow=mix(.45,litBelt,beltVisibility);
+            float ribbonLight=1.+beltVisibility*.41*cos(2.0944*(panel.y+tenant));
+            float meanRadiance=litFraction*(.235+.466*tenant)*(.29+1.27*officeRow)*ribbonLight;
+            float radiant=mix(meanRadiance,aperture*occupancy*blinds*interior,trimVisibility);
             float white=step(uUse==1.?.36:.76,tenant*.52+room*.48);
             vec3 lamp=mix(vec3(1.,.556,.202),vec3(.663,.804,1.),white);
-            totalEmissiveRadiance+=lamp*radiant*(.72+tenant*.71)*windowMask*uLights*(1.-uAnalysis);
+            vec3 districtLamp=mix(vec3(1.,.52,.18),vec3(.57,.77,1.),smoothstep(.25,.81,tenant));
+            lamp=mix(lamp,districtLamp,aerialGlass);
+            totalEmissiveRadiance+=lamp*radiant*(.72+tenant*.71)*occupancyMask*uLights*(1.-uAnalysis);
           }
         `)
         .replace('#include <roughnessmap_fragment>', `
@@ -589,7 +689,7 @@ function createArchitecture(scene, buildings) {
   const shells = new Map();
   const fittings = pieces('box');
   const stages = [];
-  const terraces = [], trellises = [];
+  const terraces = [], trellises = [],beacons=[];
   const batches = [];
   for (const b of buildings) {
     const {w,d,h,base,style} = b;
@@ -602,9 +702,14 @@ function createArchitecture(scene, buildings) {
     const tower=style==='tower', low=style==='low', home=style==='residential';
     const cell=b.cell ?? -1;
     const plotId=cell>=0?cell:(b.plotId??-1);
+    const landmark=landmarks.get(b);
+    let beacon;
+    if(h>=123 || landmark){
+      beacon={x:b.x,y:b.y,z:base+h+.85,plotId};
+      beacons.push(beacon);
+    }
     const detailed=cell>=0;
     const warehouse=style==='warehouse'||(low&&!detailed&&b.y<-130&&b.y>-530&&random()<.42);
-    const landmark=landmarks.get(b);
     const wallColor=pick(tower?glazing:warehouse?steel:low&&random()<.42?brick:home||low?concrete:office);
     const roofColor=pick(warehouse?metal:roofing);
     const embed=-Math.min(1.4,h*.12);
@@ -646,6 +751,11 @@ function createArchitecture(scene, buildings) {
     }
     function mast(bottom,height,dx=0,dy=0) {
       const width=Math.max(.4,height*.032);
+      if(beacon){
+        beacon.x=b.x+dx*cos-dy*sin;
+        beacon.y=b.y+dx*sin+dy*cos;
+        beacon.z=base+bottom+height+.52;
+      }
       solid('cone',bottom,bottom+height,width*1.8,width*1.8,'#cacbc7',dx,dy);
       solid('oval',bottom+.69*height,bottom+.78*height,width*.69,width*.69,'#b44533',dx,dy);
     }
@@ -724,7 +834,7 @@ function createArchitecture(scene, buildings) {
           if(shop%3===0)mast(h+cap,Math.min(12,h*.096));
           continue;
         }
-      } else if(type<.36) {
+      } else if(type<.296) {
         // Steep asymmetric crown on a rectangular podium.
         const shoulder=h*(.64+.13*random());
         topW=w*.90;topD=d*.92;
@@ -733,6 +843,20 @@ function createArchitecture(scene, buildings) {
         for(const sign of [-1,1])
           block(fittings,topW*.5-.07,sign*(topD*.5-.09),(h+podium)*.5,.38,.47,h-podium,'#dce0df');
         if(h>115)mast(h-.48,9,topW*.47);
+        continue;
+      } else if(type<.36) {
+        // Broad structural blade on one edge, framing a sky terrace and
+        // a set-back mechanical enclosure at the top of the glass shaft.
+        const terrace=h-Math.min(16,h*.12);
+        const side=shop%2?1:-1;
+        const cladding=pattern<2?'#ece9df':'#9ba5a6';
+        topW=w*.92;topD=d*.87;
+        facade(podium,terrace,topW,topD);
+        solid('box',terrace,terrace+.54,topW+.21,topD+.18,cladding);
+        solid('box',terrace+.54,h,topW*.54,topD*.71,'#66757c',side*topW*.15);
+        block(fittings,side*(topW*.5-.4),0,(h+podium)*.5,.82,topD*.99,h-podium,cladding);
+        block(fittings,-side*topW*.36,0,(h+terrace)*.5,.48,topD*.81,h-terrace,cladding);
+        solid('box',h-.62,h+.16,topW*.875,topD*.92,roofColor,side*topW*.067);
         continue;
       } else if(type<.49) {
         facade(podium,h,w*.93,d*.93,'batter');
@@ -951,6 +1075,8 @@ function createArchitecture(scene, buildings) {
   }
 
   let hidden=new Set(),gardens,roofCover=0,wallCover=0;
+  const updateBeacons=typeof cityObstructionLights==='function'?
+    cityObstructionLights(scene,beacons,analysisMode):null;
   function greenery(roof,wall,analysis=false,force=false){
     if(analysis)roof=wall=0;
     if(!force&&roof===roofCover&&wall===wallCover)return;
@@ -1038,6 +1164,8 @@ function createArchitecture(scene, buildings) {
       for(const id of hidden)if(!removed.has(id))changed.add(id);
       for(const id of removed)if(!hidden.has(id))changed.add(id);
       if(!changed.size)return;
+      refreshSkyline(removed);
+      if(updateBeacons)updateBeacons(removed);
       for(const update of batches)update(removed,changed);
       hidden=new Set(removed);
       if(roofCover||wallCover)greenery(roofCover,wallCover,false,true);
