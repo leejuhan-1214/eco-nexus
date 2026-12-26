@@ -1,0 +1,45 @@
+<section id="airPanel" class="box" aria-label="차량 초미세먼지 분석" hidden>
+  <div class="row"><h2>교통 배출 <span>PM2.5</span></h2>
+    <button id="airFold" aria-expanded="true" aria-controls="airContent">접기</button>
+  </div>
+  <div id="airContent">
+    <div class="row"><label for="airScope">계산 범위</label>
+      <select id="airScope"><option value="region">광역 2.56 km</option><option value="city" selected>섬 전체 10.24 km</option></select>
+    </div>
+    <div class="row airModes">
+      <button id="airMap" aria-pressed="true">차량 기여분</button>
+      <button id="airDiff" aria-pressed="false">원본과 차이</button>
+    </div>
+    <div id="airRamp"></div>
+    <div id="airScale" class="row"></div>
+    <p id="airPoint">지도를 눌러 칸별 농도를 확인하세요.</p>
+    <div id="airCompare" class="airLine">
+      <div class="airValues"><span>기존 시가지</span><span>평균</span><span>최고</span></div>
+      <div id="airRows"></div>
+      <p id="airSummary" role="status"></p>
+    </div>
+    <div class="row"><label for="airSeek">배출 시작 후 <strong id="airTime">10분</strong></label>
+      <button id="airPlay" aria-pressed="false" disabled>재생</button>
+    </div>
+    <input id="airSeek" type="range" min="0" max="10" step="1" value="10" disabled>
+    <div class="row"><label for="airDirection">바람 진행 방향</label><select id="airDirection"></select></div>
+    <div class="row"><label for="airSpeed">기준 풍속</label><strong id="airWind"></strong></div>
+    <input id="airSpeed" type="range" min="0" max="40" step="0.1" value="6">
+    <div class="row"><label for="airLoad">차량 배출량</label><strong id="airFactor"></strong></div>
+    <input id="airLoad" type="range" min="0" max="200" step="10" value="100">
+    <div class="row"><label for="airRain">강우 강도</label><button id="airUseRain">광역 강우 복사</button><strong id="airRate"></strong></div>
+    <input id="airRain" type="range" min="0" max="200" step="0.1" value="0">
+    <div class="row airLine airModes">
+      <button id="airRefresh">차량 위치 갱신</button><button id="airSave" disabled>CSV 저장</button>
+    </div>
+    <p id="airSource"></p>
+    <details>
+      <summary>계산 방법과 한계</summary>
+      <p>단위는 µg/m³입니다. 현재 차량의 위치, 종류, 속도를 한 번 저장하고 그 자리에서 10분간 일정하게 배출한다고 가정합니다. 도시 전경에서 주행한 뒤 위치를 갱신하세요.</p>
+      <p>차종별 가상 배출계수는 12·15·18·48·74 µg/m입니다. 차속에 공회전 가정값 2 m/s를 더해 초당 배출량을 구합니다. 복사한 비의 세기는 10분 동안 일정하게 적용합니다.</p>
+      <p>바람에 의한 이동, 수평 확산, 비에 의한 제거와 식생 침착을 계산합니다. 혼합 높이는 18 m, 확산계수는 6 m²/s로 고정했습니다. 화살표는 국지 풍향입니다.</p>
+      <p>도시 밖에서 유입되는 먼지와 공장 등 다른 배출원은 제외했습니다. 측정 자료로 보정하지 않은 교육용 모형입니다. 대기질 등급이나 건강 위험 판단에는 사용할 수 없습니다.</p>
+      <p id="airBalance"></p>
+    </details>
+  </div>
+</section>

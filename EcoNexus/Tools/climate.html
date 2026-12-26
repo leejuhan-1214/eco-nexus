@@ -1,0 +1,74 @@
+<section id="climateLab" hidden data-panel="setup" aria-label="온도와 식생 실험">
+  <div id="climateTabs" class="box segment">
+    <button id="climateSetupTab" aria-pressed="true">일사 설정</button>
+    <button id="climateResultTab" aria-pressed="false">배치 비교</button>
+    <button id="climateHide" aria-label="패널 접기">×</button>
+  </div>
+  <div id="climateSetup" class="box climateCard">
+    <div class="row"><h2>지표 열수지</h2><button id="climateHelp">계산 방법</button></div>
+    <div class="row"><label for="climateScope">계산 범위</label>
+      <select id="climateScope">
+        <option value="core">중심 640 m</option>
+        <option value="region">광역 2.56 km</option>
+        <option value="city" selected>섬 전체 10.24 km</option>
+      </select>
+    </div>
+    <p id="climateSky"></p>
+    <div id="climateClock" title="태양의 높이와 실험 구간 · 누르거나 끌어 종료 시각 변경">
+      <canvas id="climateArc" width="460" height="96" aria-hidden="true"></canvas>
+      <input id="climateHour" type="range" min="0" max="23.75" step=".25" aria-label="태양시 실험 종료 시각">
+    </div>
+    <div class="row"><label for="climateTime">경과 시간</label><strong id="climateTimeText"></strong></div>
+    <input type="range" min="0" max="360" step="10" id="climateTime" value="180">
+    <div class="row"><label for="climateSun">일사량</label><strong id="climateSunText"></strong></div>
+    <input type="range" min="0" max="1000" step="1" id="climateSun" value="800">
+    <p id="climatePeriod"></p>
+    <div class="row"><label for="climateWater">초기 토양 수분</label><strong id="climateWaterText"></strong></div>
+    <input type="range" min="0" max="100" step="5" id="climateWater" value="70">
+    <label class="climateLink"><input type="checkbox" id="climateRain" disabled><span id="climateRainLabel">직전 강우의 침투량 더하기</span></label>
+    <p id="climateRainNote"></p>
+    <div class="segment" id="climateMaps">
+      <button id="climateTempMap" aria-pressed="true">지표 온도</button>
+      <button id="climateDiffMap" aria-pressed="false">온도 차이</button>
+      <button id="climateVegMap" aria-pressed="false">식생</button>
+    </div>
+    <div id="climateRamp"></div>
+    <div id="climateScale" class="legend"></div>
+    <p id="climateMapNote"></p>
+  </div>
+  <div id="climateResult" class="box climateCard">
+    <div class="row"><h2 id="climateTitle"></h2><span id="climateUnits"></span></div>
+    <div class="climateRow climateHead"><span>배치</span><span id="climateFirst"></span><span id="climateSecond"></span></div>
+    <div id="climateRows"></div>
+    <p id="climateDelta" role="status"></p>
+    <p id="climateGarden" hidden></p>
+    <p id="climateSummary"></p>
+    <p id="climatePoint" role="status" hidden></p>
+    <div class="row"><span>셀별 결과</span><button id="climateCSV">CSV 저장</button></div>
+  </div>
+</section>
+<dialog class="box" id="climateMethod" aria-labelledby="climateMethodTitle">
+  <div class="row"><h2 id="climateMethodTitle">지표 온도와 식생 적합도 계산</h2><button id="climateClose" aria-label="닫기">×</button></div>
+  <p>모든 배치의 시작 지표 온도는 설정 기온과 같습니다. 선택한 시각에서 경과 시간만큼 거슬러 올라가 실험을 시작합니다. 각 격자의 지표가 흡수한 햇빛에서 대기로 나가는 열과 증발산에 쓰인 열을 빼고, 이웃에서 받은 순열량을 더합니다. 이 차이가 표면을 데웁니다.</p>
+  <h3>1. 피복에 따라 햇빛이 달라집니다</h3>
+  <p>흡수 일사량 = 일사량 × (1 − 반사율) × (1 − 그늘 비율)</p>
+  <table>
+    <thead><tr><th>가정한 비율</th><th>도시</th><th>도로</th><th>초지</th><th>농지</th><th>새 녹지</th></tr></thead>
+    <tbody>
+    <tr><th>반사율</th><td>17%</td><td>10%</td><td>22%</td><td>23%</td><td>22%</td></tr>
+    <tr><th>그늘</th><td>8%</td><td>2%</td><td>25%</td><td>10%</td><td>50%</td></tr>
+    </tbody>
+  </table>
+  <p>광역과 섬 전체에는 산림과 습지도 포함합니다. 산림은 반사율 14%, 그늘 63%, 습지는 반사율 16%, 그늘 22%로 가정합니다. 새 녹지로 일부만 바뀐 격자는 면적에 따라 가중 평균합니다.</p>
+  <p>세 범위 모두 최대 한 시간 간격으로 태양 위치를 계산합니다. 하루 중 12시를 태양이 가장 높은 시각으로 둔 근사 태양시입니다. 주황색 곡선은 태양 고도, 가로 띠는 실험 시간입니다. 곡선 위를 누르거나 끌어 종료 시각을 바꿀 수 있습니다. 위도와 계절, 지형 경사, 산과 남아 있는 건물의 그늘에 따라 받는 빛이 달라집니다. 산란광은 운량에 따라 20~85%로 가정합니다.</p>
+  <p>‘자동’에서는 맑은 하늘의 일사량을 1,000 × (태양 고도 사인값)¹·¹⁵ W/m²로 두고 구름에 따라 최대 75%를 줄입니다. 일사량 슬라이더로 수동 전환하면 해가 떠 있을 때 입력값을 적용하고 해가 지면 0으로 둡니다. 야간에는 구름과 피복에 따라 지표에서 최대 36 W/m²가 하늘로 빠져나갑니다.</p>
+  <p>표는 기본 수목의 가정입니다. 사용자·AI 설계에선 수종, 수고, 밀도에 따라 그늘과 증발산 계수를 바꿉니다. 보존 건물의 녹화 지붕은 녹지로 덮인 지붕 면적만큼 반영합니다. 벽면은 수직 면적에 따라 주변에 그늘과 보수 효과를 주며 수평 녹지 면적에는 더하지 않습니다.</p>
+  <p>면적당 열용량은 180 kJ/(m²·K)입니다. 대기와의 교환 계수는 17 W/(m²·K), 맞닿은 이웃 한 곳과의 교환 계수는 20 m 격자에서 4, 80 m 격자에서 0.25 W/(m²·K)입니다. 온도 차로 열 흐름을 구하고 최대 2분 간격으로 계산합니다. 하천·바다·구역 밖과의 열교환은 생략합니다.</p>
+  <h3>2. 물이 증발하면 열이 빠져나갑니다</h3>
+  <p>격자에는 투수 면적 비율당 8 mm, 옥상 녹화 비율당 12 mm, 벽면이 영향을 주는 면적 비율당 2 mm까지 가용수를 저장합니다. 초기 수분은 이 한도에 대한 백분율입니다. 강우를 연결하면 배치별 누적 침투량을 시작할 때 한 번 더하고, 한도를 초과한 물은 제외합니다.</p>
+  <p>수분 계수는 남은 물이 한도의 60% 이상이면 1이며, 그 아래에서 0까지 비례해 줄어듭니다. 흡수 일사량 × 0.72 × 식재 및 투수 면적 보정치 × 수분 계수만큼 증발산에 열을 쓰되 남은 물의 양이 상한입니다. 1 mm 증발에 2.45 MJ/m²를 사용합니다.</p>
+  <h3>3. 식생이 자라기 좋은 조건을 비교합니다</h3>
+  <p>적합도 = 100 × 빛 계수 × 수분 계수 × 온도 계수. 그늘을 제외한 일사량이 400 W/m²에 도달할 때까지 빛 계수는 0에서 1로 올라갑니다. 온도 계수는 지표 28°C에서 1이며 20°C 이상 차이 나면 0이 되도록 비례해 줄어듭니다.</p>
+  <p>초지·농지·산림·습지·새 녹지·녹화 지붕의 점수를 면적으로 가중 평균합니다. 60점은 면적 비교를 위한 기준입니다. 광역 침수의 강우 조건을 연계하면 같은 범위에서 네 배치의 강우와 비가 그친 뒤 30분까지의 침투량을 각각 다시 계산합니다.</p>
+  <p>단시간 지표 에너지 변화를 비교하는 교육용 모형입니다. 기온과 운량은 실험 중 일정하고 바람에 의한 열 수송은 생략합니다. 야간의 빛 부족은 순간 적합도를 낮추지만 실제 장기 생장량이나 식물 피해를 뜻하지 않습니다.</p>
+</dialog>

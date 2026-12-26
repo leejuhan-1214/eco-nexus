@@ -1,0 +1,16 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.5",
+    "Category": "Simulation",
+    "Description": "ECO-NEXUS virtual catchment",
+    "Modules": [
+        {
+            "Name": "EcoNexus",
+            "Type": "Runtime",
+            "LoadingPhase": "Default"
+        }
+    ],
+    "Plugins": [
+        { "Name": "ProceduralMeshComponent", "Enabled": true }
+    ]
+}

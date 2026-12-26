@@ -1,0 +1,29 @@
+<label>시간별 관측값 · 한국 표준시(KST)<select id="kmaSelect"></select></label>
+<div id="kmaPager" hidden>
+  <label>관측 목록 구간 <select id="kmaPage"></select></label>
+</div>
+<p id="kmaPreview" class="labNote" aria-live="polite"></p>
+<button id="kmaApply" type="button" class="labAction">관측값 적용</button>
+<p id="kmaStatus" class="labNote" role="status"></p>
+<details>
+  <summary>기상청 ASOS 파일 불러오기</summary>
+  <label>시간자료 CSV 또는 JSON
+    <input type="file" id="kmaFile" accept=".csv,.json,text/csv,application/json">
+  </label>
+  <p class="labNote"><a href="https://data.kma.go.kr/data/grnd/selectAsosRltmList.do?pgmNo=36" target="_blank" rel="noopener noreferrer">기상자료개방포털</a>의 종관기상관측 시간자료를 사용하세요. CSV(UTF-8·EUC-KR)와 API 응답 JSON을 기기에서만 읽습니다. 일시와 기온·강수량·풍속·풍향·전운량·일사 중 한 항목 이상이 필요합니다. 최대 20 MB입니다.</p>
+</details>
+<details id="kmaRemote">
+  <summary>공공데이터포털에서 하루치 조회</summary>
+  <div class="labGrid">
+    <label>ASOS 지점 번호<input type="number" id="kmaStation" min="1" max="999" step="1" value="108"></label>
+    <label>날짜 · 어제까지<input type="date" id="kmaDate"></label>
+  </div>
+  <label>공공데이터포털 인증키<input type="password" id="kmaKey" autocomplete="off" spellcheck="false" placeholder="조회할 때만 입력"></label>
+  <p class="labNote">서울 108 · 대전 133 · 광주 156. <a href="https://www.data.go.kr/data/15057210/openapi.do" target="_blank" rel="noopener noreferrer">기상청 ASOS 시간자료 API</a>에 직접 요청합니다. 조회를 누르면 인증키가 요청 주소에 포함되며 앱에는 저장되지 않습니다. 공용 PC에서는 파일 사용을 권장합니다.</p>
+  <button type="button" id="kmaFetch" class="labAction">하루치 조회</button>
+</details>
+<details>
+  <summary>자료 출처와 적용 방법</summary>
+  <p class="labNote">예시는 기상청 날씨누리 도시별 관측값입니다. 광주와 대전의 1시간 강수량은 2025년 7월 17일 <a href="https://www.weather.go.kr/w/weather/land/city-obs.do?tm=2025.07.17.10%3A00&amp;type=t99&amp;mode=0&amp;reg=100&amp;auto_man=m&amp;stn=0" target="_blank" rel="noopener noreferrer">10시</a>와 <a href="https://www.weather.go.kr/w/weather/land/city-obs.do?tm=2025.07.17.11%3A00&amp;type=t99&amp;mode=0&amp;reg=100&amp;auto_man=m&amp;stn=0" target="_blank" rel="noopener noreferrer">11시</a>의 일 누적 강수량 차이입니다. <a href="https://www.weather.go.kr/w/weather/land/city-obs.do?tm=2025.07.26.14%3A00&amp;type=t99&amp;mode=0&amp;reg=100&amp;auto_man=m&amp;stn=0" target="_blank" rel="noopener noreferrer">7월 26일 서울 14시</a> 예시는 강수 기록이 비어 있어 0 mm/h로 가정했습니다.</p>
+  <p class="labNote">선택한 한 지점의 기상 조건을 가상 도시 전체에 동일하게 적용합니다. 관측 풍향은 바람이 불어오는 방향이고 지도 화살표는 바람이 가는 방향입니다. ASOS 시간 일사량은 시간 평균 복사량으로 환산합니다. 일사량이 없으면 태양 위치와 전운량으로 추정합니다. 결측 또는 품질 이상인 다른 값은 기존 설정을 유지합니다.</p>
+</details>

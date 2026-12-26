@@ -1,0 +1,37 @@
+#rgPanel{position:absolute;left:16px;top:82px;width:284px;max-width:calc(100vw - 28px);max-height:calc(100dvh - 186px);z-index:4;overflow:auto;background:#081e30f2;padding:14px 15px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);scrollbar-width:thin}
+#rgPanel h2{font-size:15px;margin:0;color:white}
+#rgLayout,#rgRate,#rgProgress,#rgPanel #rgLand{color:var(--tint)}
+ #rgPanel h2 span{white-space:nowrap;font-size:11px;margin-left:5px}
+#rgPanel p{font-size:11px;line-height:1.55;margin:6px 0 9px}
+#rgPanel p:last-child{margin-bottom:0}
+#rgPanel .row{gap:6px;margin-top:6px}
+#rgPanel>.row{margin:0}
+#rgPanel .rgDivider{padding-top:10px;margin-top:10px;border-top:1px solid var(--line)}
+#rgPanel strong{font-size:13px;color:white}
+#rgPanel #rgTime{font-size:16px}
+#rgPanel button,#rgPanel select,#rgPanel input[type=number]{background:#173b4d;color:white;font-size:12px;border:1px solid var(--line);border-radius:7px;padding:5px 8px}
+#rgPanel button:hover{background:#24546b}
+#rgPanel button:disabled,#rgPanel input:disabled{opacity:.52;cursor:default}
+#rgPanel input[type=number]{width:70px;text-align:right}
+#rgPanel input[type=range]{display:block;cursor:pointer;width:100%;margin:8px 0;accent-color:var(--tint)}
+#rgPanel details{margin-top:9px;color:var(--muted)}
+#rgPanel summary{cursor:pointer;font-weight:600;color:#a4d5ef}
+#rgPanel .rgButtons button{flex:1}
+#rgPanel #rgFold{padding:4px 8px;font-size:11px}
+#rgPanel #rgPlay,#rgPanel #rgSave{background:var(--tint);color:#103134}
+#rgPanel #rgRamp{height:6px;border-radius:4px;margin-top:10px;background:linear-gradient(to right,#65def1 0 20%,#219bf6 20% 40%,#395adf 40% 60%,#a35ce2 60% 80%,#ff557d 80% 100%)}
+#rgPanel .rgLegend{font-size:10.5px;margin:3px 0 9px}
+#rgPanel #rgPoint{padding:7px 8px;background:#9be8ff0f;color:#cfedff;border-radius:6px;margin:9px 0 0}
+#rgPanel #editRegion{margin-left:auto;color:#9af4dc;border-color:#5c998f66;font-size:11px}
+#rgPanel button[aria-pressed=true]{background:#286057;color:#cdfff1;border-color:#6ff1d1}
+#rgPanel #rgPipeKey b,#rgPanel #rgDiffKey b{color:#67dcff}
+#rgPanel #rgPipeKey i{color:#dcacff;font-style:normal}
+#rgPanel #rgPipeKey em,#rgPanel #rgDiffKey em{color:#ff9164;font-style:normal}
+#rgPanel #rgPoint{white-space:pre-line}
+#rgPanel #rgLayout{font-size:11px}
+#rgPanel #rgCompare{color:#a6eedb}
+#rgPanel #rgScope{max-width:163px}
+@media(max-width:760px){
+ #rgPanel{top:115px;left:12px;width:247px;max-height:calc(100dvh - 246px);padding:11px 13px}
+}
+@media(max-height:570px){#rgPanel{max-height:calc(100dvh - 163px)}}

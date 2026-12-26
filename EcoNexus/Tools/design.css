@@ -1,0 +1,183 @@
+#editGreen{color:#8ffbd6;background:#49d2ac1a}
+#scopeBar{gap:5px;margin-top:10px}
+#scopeBar select{color:white;background:#16384c;border:1px solid #4b6877;min-width:0;flex:1;border-radius:7px;padding:6px 3px;font-size:12px}
+#designTools #scopeBar button{flex:0 0 27px;background:#345768;padding:6px 4px}
+#editMagnify{font-size:12px;min-width:16px}
+.editing #rgPanel{display:none!important}
+#editGreen:hover{background:#49d2ac38}
+.bottom [data-mode="3"][aria-pressed=true]{color:#301d45;background:#e6cdff}
+#design{position:absolute;inset:0;z-index:6;background:#0315275e;backdrop-filter:none;overflow:hidden}
+.editing :is(header,.panel,.actions,.bottom,#flow,#notice,#windResults){display:none!important}
+#paintSurface{position:absolute;outline:1px solid #b9fff1c7;box-shadow:0 0 0 6px #08283a99,0 12px 35px #0718266e;cursor:crosshair;touch-action:none}
+#designTools{position:absolute;left:24px;top:50%;transform:translateY(-50%);width:274px;padding:17px;max-height:calc(100% - 20px);overflow:auto;background:#081e30f2}
+#designTools h2,#windResults h2{font-weight:700;font-size:16px;color:white;margin:0}
+#designTools button{font-size:13px;padding:9px 8px;flex:1}
+#designTools button:disabled{color:#92adb9;opacity:.68;cursor:default}
+#greenStats{align-items:baseline;margin:14px 0 6px}
+#greenStats strong{font-size:25px;font-weight:640;font-variant-numeric:tabular-nums;color:var(--tint)}
+#greenMeter{background:#acdff825;border-radius:4px;height:5px;overflow:hidden}
+#greenMeter i{display:block;height:100%;background:#6ff1d1}
+#designTools :is(p,span){font-size:12px;color:var(--muted);line-height:1.6}
+#designTools #areaNote{margin:5px 0 14px}
+#designTools .segment{padding:4px;border:1px solid var(--line);background:#04142194}
+.designRow,#brush,.mapLegend{display:flex;gap:6px;margin-top:9px}
+#designTools [data-brush]{padding:5px 9px}
+.designRow button{background:#45657945}
+.designRow button:hover:not(:disabled){background:#416783}
+#designTools #applyDesign{flex:1.9;color:#073934;background:var(--tint)}
+#designTools #applyDesign:hover{background:#b1ffeb}
+#buildingPolicy{margin-top:11px;white-space:nowrap}
+#buildingPolicy label{display:flex;align-items:center;gap:6px;color:white;cursor:pointer}
+#vacantOnly{accent-color:var(--tint);margin:0}
+.mapLegend{border-top:1px solid var(--line);padding-top:12px;margin-top:15px;justify-content:space-between}
+.mapLegend span{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.mapLegend span:before{content:"";display:inline-block;width:10px;height:10px;background:#b3d6e1;border:1px solid #e0f8ff;border-radius:2px}
+.mapLegend span:nth-child(2):before{background:#099065;border-color:#6ff1d1}
+.mapLegend span:nth-child(3):before{background:#c99744;border-color:#ffdc9c}
+#designGuide{word-break:keep-all;margin:9px 0}
+#designTools #cellHint{color:#a0f8e6;font-variant-numeric:tabular-nums}
+#designTools .finish{position:sticky;bottom:0;background:#0b2232;box-shadow:0 5px 0 5px #0b2232}
+#windResults{position:absolute;right:24px;top:91px;width:293px;padding:14px;background:#091e30ed;font-variant-numeric:tabular-nums}
+#windDetails p{font-size:12px;word-break:keep-all;line-height:1.55;margin:7px 0 10px;color:var(--muted)}
+#foldWind{padding:3px 8px;background:#ffffff18;color:white;font-size:16px}
+.windRow{display:grid;grid-template-columns:1.28fr .65fr 1fr;width:100%;align-items:center;gap:3px;text-align:right;font-size:12px;padding:8px 6px;margin-top:4px}
+.windRow span:first-child{text-align:left}
+.windHead{color:var(--muted);border-bottom:1px solid var(--line);font-size:11px}
+#windRows button{background:#c5e9ff0a;color:white}
+#windRows button span:first-child{color:#ffbf75}
+#windRows button:nth-child(2) span:first-child{color:#6ff1d1}
+#windRows button:nth-child(3) span:first-child{color:#89baff}
+#windRows button:nth-child(4) span:first-child{color:#d8a7ff}
+#windRows button[aria-pressed=true],#windRows button:hover{background:#c4e8ff25}
+#windDetails #windDelta{padding:10px;background:#6ff1d114;color:#d2fcf4;border-radius:7px}
+#windDetails .windFoot{font-size:11px;margin-bottom:0}
+#saveWind{width:100%;margin-top:9px;padding:7px;color:var(--tint);background:#83f3cd18;font-size:12px}
+#saveWind:disabled{opacity:.5;cursor:wait}
+#pointReadings{grid-template-columns:repeat(4,1fr)}
+#pointReadings b{font-size:11.5px}
+#pointReadings b:after{content:none}
+#wetCell:before{content:none}
+#evaporation{width:55px;background:none;color:var(--tint);text-align:right;font:bold 14px "Segoe UI";border:none}
+.resultsTable thead th:nth-child(5){color:#d8a7ff}
+#comparison{width:min(780px,96vw)}
+.resultsTable th,.resultsTable td{padding:4px 8px}
+#comparison #chartLegend{font-variant-numeric:tabular-nums}
+#comparison .resultsTable{font-variant-numeric:tabular-nums}
+#rainControls{max-height:calc(100dvh - 195px);overflow:auto}
+#storm #liveAreas button{padding:7px 8px 9px}
+#rainResults{max-height:calc(100dvh - 168px);overflow:auto}
+body.flood .info{width:232px;padding:11px 12px}
+body.flood .info .row+.row{margin-top:4px}
+#notice{z-index:5;white-space:normal}
+@media(max-width:1150px){
+ .top button{padding:10px 12px;font-size:13px}
+ .bottom button{padding:9px 11px}
+ .tools button{padding:0 8px}
+ .brand{font-size:17px}
+ #windResults{right:15px;top:80px;width:261px;padding:12px}
+ .windRow{font-size:11px}
+}
+@media(max-width:950px){
+ .top button{padding:9px 8px;gap:5px;font-size:12px}
+ .brand{font-size:14px;gap:3px}
+ .bottom button{padding:9px}
+ #budget{padding:0 5px}
+ .tools{padding:2px;gap:1px}
+ #designTools{left:12px;padding:13px;width:235px}
+ #designTools button{padding:8px 6px;font-size:12px}
+ #designTools [data-brush]{padding:4px 7px}
+ #designTools :is(span,p){font-size:11px}
+ .actions button{padding:7px 8px}
+}
+@media(max-width:900px){
+ .actions,.panel{bottom:75px}
+ #storm .stormCard{max-height:calc(100dvh - 192px)}
+ #designTools #cellHint{margin:7px 0}
+}
+@media(max-width:760px){
+ header{top:9px;left:10px;right:10px}
+ .top{top:49px}
+ .top button{padding:9px 8px}
+ #windResults{z-index:4;right:10px;top:114px;padding:9px}
+ #windResults:has(#windDetails[hidden]){width:auto}
+ #windResults h2,.stormCard h2{font-size:13px}
+ #flow{top:114px;left:10px}
+ #flow,.actions button{font-size:11px}
+ .top{gap:2px}
+ #compactControls{top:111px}
+ #storm .stormCard{top:160px;max-height:calc(100dvh - 288px)}
+ #comparison .resultsTable th,#comparison .resultsTable td{font-size:11px;padding:5px 3px}
+ #comparison .resultsTable{table-layout:fixed;white-space:normal;word-break:keep-all}
+ #comparison .resultsTable th:first-child{width:31%}
+}
+@media(max-width:740px) and (orientation:portrait){
+ #designTools{transform:none;left:50%;translate:-50% 0;top:auto;bottom:9px;width:min(95vw,470px);max-height:51dvh;padding:12px;display:grid;grid-template-columns:1fr 1fr;column-gap:8px;align-items:center}
+ #designTools h2{font-size:15px}
+ #designTools .row:first-child>span,#designGuide,#brush>span,#greenMeter{display:none}
+ #designTools #areaNote{grid-column:1/-1;border-top:1px solid var(--line);margin:6px 0}
+ #greenStats{margin:0}
+ #greenStats strong{font-size:17px}
+ #greenStats b{font-size:12px}
+ #brush{margin:0;justify-content:flex-end}
+ #designTools .designRow button{font-size:11px;padding:8px 4px}
+ #designTools .mapLegend,#designTools .finish,#cellHint,#buildingPolicy{grid-column:1/-1}
+ .designRow,.mapLegend,#designTools #cellHint{margin:5px 0 0;gap:4px}
+ #designTools #cellHint{text-align:center}
+ .mapLegend{padding-top:6px}
+}
+@media(max-width:530px){
+ .top button :is(i,svg,span){display:none}
+ .top button{padding:10px 8px;font-size:12px}
+ .bottom button{font-size:11px;gap:4px;padding:10px 8px}
+ .top,.bottom{gap:1px;padding:4px}
+ #windResults{max-height:calc(100dvh - 255px);overflow:auto}
+ #comparison .resultsTable th,#comparison .resultsTable td{font-size:10px;word-break:keep-all;padding:4px 1px}
+ #comparison .resultsTable th:first-child{width:29%}
+ #comparison .resultsTable thead th{word-break:normal}
+ #comparison #chartLegend{margin-top:3px;gap:8px}
+}
+@media(max-width:375px){
+ .top button,.bottom button{padding:8px 6px;font-size:11px}
+ #designTools .designRow button{padding:8px 2px;font-size:10px}
+ #designTools [data-brush]{padding:5px}
+ #comparison .resultsTable{min-width:310px}
+}
+@media(max-height:920px) and (min-width:761px){
+ #comparison .resultsTable th,#comparison .resultsTable td{font-size:12px;padding-top:3px;padding-bottom:3px}
+ #storm #liveAreas button{padding:6px 8px 8px}
+ #windDetails .windRow{padding:6px}
+ #windDetails p{margin:6px 0}
+}
+@media(max-height:840px) and (min-width:761px){
+ #comparison .resultsTable th,#comparison .resultsTable td{padding-top:2px;padding-bottom:2px;line-height:1.5}
+ #comparison #takeaway{margin:8px 0}
+ #stormPlot{height:132px}
+}
+@media(max-height:800px) and (min-width:901px){
+ body.flood .info{bottom:77px;right:91px}
+ #rainResults{padding:10px}
+ #liveDepthRow{margin-top:7px;padding-top:7px}
+ #compareStorm{margin-top:8px}
+ #rainControls .row+.row{margin-top:6px}
+}
+@media(max-height:724px) and (min-width:901px){
+ #rainResults{padding:9px}
+ #storm #liveAreas button{margin-top:3px;padding:4px 7px 6px}
+ #rainControls{max-height:calc(100dvh - 170px)}
+ .stormSub{margin:3px 0}
+ body.flood .info{bottom:75px;right:74px}
+}
+@media(max-height:645px){
+ #storm .stormCard{max-height:calc(100dvh - 196px)}
+ body.flood .info{right:72px;bottom:120px;z-index:4}
+}
+#windProbe{font-size:12px;line-height:1.6;margin-top:12px;padding:9px;border-radius:8px;color:#dcf8fc;background:#95d7fc15;word-break:keep-all;white-space:pre-line}
+#flow{max-height:calc(100dvh - 215px);overflow:auto}
+#flow .row{gap:4px}
+#flow #windScope{max-width:65%}
+#studyPlans{grid-column:1/-1}
+#studyPlans button{color:#a6efdf;background:#184454;font-size:12px}
+#flow select{min-width:0}
+#windResults{max-height:calc(100dvh - 215px);overflow:auto}
+@media(max-width:780px),(max-height:620px){#flow select{font-size:11px;padding:5px 2px}#windProbe{font-size:11px;margin-top:6px;padding:6px}#flow .row{margin-top:4px}#flow .row label{font-size:11px}#flow .row:first-child{margin-top:0}}
+@media(max-width:390px){#windResults{right:6px}#flow{width:48vw;left:6px}}

@@ -1,0 +1,139 @@
+.drop{display:inline-block;width:12px;height:12px;border-radius:70% 0 70% 70%;transform:rotate(-45deg);background:currentColor}
+#storm,#comparison{font-variant-numeric:tabular-nums}
+.stormCard{position:absolute;top:92px;padding:17px;width:270px;line-height:1.4;background:#081e30ed}
+#rainControls{left:24px}
+#rainResults{right:24px;width:285px}
+.stormCard h2{margin:0;font-size:15px;color:white}
+#rainControls>.row:first-child{border-bottom:1px solid var(--line);padding-bottom:13px;margin-bottom:12px}
+#rainPhase{color:#9ae4fa;background:#66beff22;border-radius:20px;padding:4px 10px;font-size:11px}
+#storm button,#storm select,#comparison select,#saveStorm{font-size:12px;padding:7px 11px}
+#storm select,#comparison select,.rateBox,#rewind,#depthMap{background:#173b4d;border:1px solid var(--line);color:white}
+.rateBox{padding:4px 7px;border-radius:8px;color:var(--muted)}
+#rateNumber{width:54px;background:transparent;border:0;color:var(--tint);font:bold 16px "Segoe UI",sans-serif;text-align:right}
+#storm input[type=range]{display:block;width:100%;margin:10px 0 1px;accent-color:var(--tint);cursor:pointer}
+#storm .legend,.stormSub,.footnote,#balance,#compareConditions{color:var(--muted)}
+.limits{margin-bottom:13px}
+.stormTime,#depthOptions,#liveDepthRow{padding-top:13px;margin-top:13px;border-top:1px solid var(--line)}
+#stormClock{font:600 21px/1.05 "Segoe UI",sans-serif;letter-spacing:.4px}
+#accRain{margin-left:auto;color:white}
+.stormButtons{display:flex;gap:6px;margin-top:12px}
+#playStorm,#compareStorm,#saveStorm{background:var(--tint);color:#0c3837}
+#playStorm{flex:1}
+#storm #rewind{padding:3px 9px;font:19px "Segoe UI",sans-serif}
+#storm #depthMap[aria-pressed=true]{background:#255854;color:var(--tint)}
+#depthSwatches{height:7px;margin:11px 0 4px;border-radius:4px;background:linear-gradient(90deg,#77d8f3 0 20%,#219dea 20% 40%,#1658d5 40% 60%,#7146ce 60% 80%,#c53676 80%)}
+#stormError{font-size:12px;color:#ffc9b6}
+.stormSub{font-size:12px;margin:6px 0 13px}
+#liveTime{color:var(--tint);font-size:13px}
+#storm #liveAreas button{width:100%;color:var(--muted);justify-content:space-between;position:relative;padding:10px 9px 13px;margin-top:6px;background:#d5eefe0a;overflow:hidden}
+#storm #liveAreas button[aria-pressed=true]{background:#ceeaff20;color:white}
+#liveAreas strong{font-size:14px;color:var(--series)}
+#liveAreas i{height:3px;border-radius:2px;position:absolute;left:0;bottom:0;background:var(--series)}
+#liveDepth{color:#96e9ff}
+#storm #findDeepest{width:100%;padding:5px 6px;background:#9ae4fa0c;cursor:pointer}
+#storm #findDeepest:not(:disabled):hover{background:#9ae4fa22}
+#storm #findDeepest:disabled{cursor:default}
+#compareStorm{width:100%;margin-top:15px;min-height:35px}
+#storm button:disabled{opacity:.6;cursor:wait}
+#storm button:hover:not(:disabled),#saveStorm:hover{filter:brightness(1.14)}
+#compactControls{display:none}
+#comparison{width:min(710px,95vw);max-width:95vw;max-height:94dvh;background:#0b2336f7;padding:18px 24px;user-select:text}
+#comparison::backdrop{background:#00172894}
+#compareConditions,#takeaway{font-size:13px;margin:8px 0 12px;line-height:1.55}
+.resultScroll{overflow-x:auto}
+.resultsTable{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+.resultsTable th,.resultsTable td{text-align:right;padding:6px 9px;border-bottom:1px solid var(--line);font-weight:600}
+.resultsTable th:first-child,.resultsTable td:first-child{text-align:left;color:var(--muted);font-weight:400}
+.resultsTable thead{background:#c0d4de0f}
+.resultsTable thead th:nth-child(2){color:#ffbf75}
+.resultsTable thead th:nth-child(3){color:var(--tint)}
+.resultsTable thead th:nth-child(4){color:#89baff}
+#takeaway{color:#defff8;border-radius:8px;background:#6ff1d114;padding:10px 13px;margin:14px 0}
+#chartLegend{display:flex;align-items:center;gap:10px;white-space:nowrap}
+#stormPlot{width:100%;height:166px;cursor:crosshair;touch-action:pan-y;margin:8px 0}
+.footnote,#balance{font-size:11.5px;line-height:1.5;margin:5px 0}
+#comparison>.row:last-child{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+#cellDepth{color:#99e6ff}
+#pointReadings{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding-top:7px;margin-top:9px;gap:2px}
+#pointReadings span{display:grid;text-align:center;gap:2px;font-size:11px;padding:3px 1px}
+#pointReadings b{font-size:12px;color:white;font-variant-numeric:tabular-nums}
+#pointReadings b:after{font-size:9px;content:" cm"}
+#pointReadings .active{background:#9ae4fa16;border-radius:6px}
+#guide{max-height:90dvh;overflow:auto}
+body.flood .info{position:fixed;bottom:15px;right:305px;width:213px}
+body.flood .actions button{padding:10px}
+@media(max-height:850px),(max-width:1150px){
+ .stormCard{top:80px;padding:13px}
+ #rainControls{left:15px;width:248px}
+ #rainResults{right:15px;width:257px}
+ #rainControls>.row:first-child{padding-bottom:8px;margin-bottom:8px}
+ #storm input[type=range]{margin-top:5px}
+ .limits{margin-bottom:8px}
+ .stormTime,#depthOptions,#liveDepthRow{padding-top:9px;margin-top:9px}
+ .stormButtons{margin-top:8px}
+ #storm button,#storm select{padding:6px 9px}
+ #storm #liveAreas button{padding:7px 8px 9px}
+ body.flood .actions{bottom:14px;right:14px}
+ body.flood .actions button{padding:8px}
+ body.flood .panel{bottom:14px;left:15px}
+}
+@media(max-width:1280px){
+ body.flood .info{bottom:118px;right:auto;left:15px;margin:0;padding:12px}
+ body.flood .info .row+.row{margin-top:4px}
+}
+@media(min-width:1281px){
+ body.flood .info{bottom:90px;right:85px;margin:0}
+}
+@media(max-height:800px){
+ body.flood .info{right:82px;bottom:78px;left:auto;margin:0;padding:10px}
+ body.flood .info .row+.row{margin-top:3px}
+ #comparison{padding:12px 20px}
+ .resultsTable th,.resultsTable td{padding:4px 8px}
+ #takeaway{margin:9px 0;padding:8px 10px}
+ #stormPlot{height:145px}
+}
+@media(max-width:900px),(max-height:645px){
+ #storm .stormCard{top:125px;left:14px;right:auto;width:245px;z-index:3;max-height:calc(100dvh - 192px);overflow:auto}
+ #storm:not([data-tab=rain]) #rainControls,#storm:not([data-tab=results]) #rainResults{display:none}
+ #compactControls{display:flex;position:absolute;top:75px;left:14px;width:245px}
+ #compactControls button{flex:1}
+ #storm #hideStorm{font-size:17px;line-height:1;flex:0 1 35px}
+ body.flood .info{bottom:122px;right:70px;left:auto}
+ body.flood .actions button{padding:7px}
+ body.flood .area{display:none}
+ body.flood .actions{bottom:78px}
+}
+@media(max-width:670px){
+ header .top{top:53px}
+ header .brand{font-size:15px}
+ header .top button{padding:9px}
+ #compactControls{top:116px;left:10px}
+ #storm .stormCard{top:166px;left:10px;max-height:calc(100dvh - 298px)}
+ #storm[data-tab=none] #hideStorm{opacity:.55}
+ body.flood .info{bottom:133px;left:10px;right:auto;z-index:4}
+ body.flood .actions .zoom{flex-direction:row}
+ body.flood #notice{top:165px;z-index:5;font-size:11px}
+ #comparison{padding:13px}
+ #comparison h2{font-size:16px}
+ .resultsTable,.footnote,#balance{font-size:11px}
+ .resultsTable{table-layout:fixed;white-space:normal;word-break:keep-all;line-height:1.5}
+ .resultsTable th,.resultsTable td{padding:5px 3px}
+ .resultsTable th:first-child{width:38%}
+ .resultsTable thead th{vertical-align:bottom}
+ #comparison p{word-break:keep-all}
+ #chartLegend{gap:5px;font-size:11px}
+ #comparison select{max-width:58vw}
+ #comparison .row{flex-wrap:wrap}
+ #comparison>.row:last-child{gap:2px}
+ #stormPlot{height:153px}
+}
+@media(max-width:370px){
+ #comparison{padding:9px}
+ .resultsTable th,.resultsTable td{font-size:10px}
+}
+@media(min-width:901px) and (max-height:700px){
+ body.flood .info{bottom:72px;right:72px;width:192px;padding:10px}
+ #storm #liveAreas button{margin-top:3px;padding:5px 7px 7px}
+ #rainResults{padding:10px}
+ #compareStorm{margin-top:8px}
+}

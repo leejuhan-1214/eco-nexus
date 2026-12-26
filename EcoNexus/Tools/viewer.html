@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECO-NEXUS · 3D 도시환경 실험실</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f7fbfe;--tint:#6ff1d1;--muted:#c0d4de;--line:#dceef02b;--dark:rgba(10,27,42,.88)}
+body{background:#0f293a;margin:0;overflow:hidden;color:var(--ink);font:14px/1.4 "Segoe UI","Malgun Gothic",sans-serif;letter-spacing:-.22px;user-select:none}
+canvas{display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+[hidden]{display:none!important}
+#map:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#031a3342,transparent 17%,transparent 76%,#061d3040)}
+button,select{color:inherit;cursor:pointer;font:inherit;letter-spacing:inherit;background:none;border:none;font-weight:600;border-radius:8px;white-space:nowrap}
+button{padding:10px 16px;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s}
+button:hover{background:#c4e8ff20}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--tint)}
+button[aria-pressed=true]{background:#d3fff0;color:#113d3c}
+.box{background:var(--dark);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 20px #051b3030;backdrop-filter:blur(14px)}
+header,.segment,.actions,.brand,.row,.keys,.tools,.top,.track,.legend{display:flex;align-items:center}
+header{position:absolute;top:22px;left:26px;right:26px;justify-content:space-between;pointer-events:none}
+header>*{pointer-events:auto}
+.brand{gap:11px;font-weight:780;font-size:20px;letter-spacing:.1px;color:white;filter:drop-shadow(0 1px 4px #0b213aa8)}
+.logo{display:block;width:32px;position:relative;height:35px}
+.logo i{display:block;position:absolute;top:1px;left:6px;width:21px;height:21px;background:#f2fff9;transform:rotate(30deg) skew(-30deg) scaleY(.865);border-radius:3px;border:1px solid #084453}
+.logo i:first-child{top:13px;background:#13a9bc}
+.logo i:nth-child(2){top:7px;background:#42e0b8}
+.segment{padding:5px;gap:4px}
+.top,.bottom{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+.top{gap:5px}
+.tools{padding:4px;gap:3px}
+.tools button{font-size:12px;height:34px;padding:0 12px}
+#help{font:600 17px "Segoe UI";width:33px;border-left:1px solid var(--line);border-radius:0 7px 7px 0}
+#budget span{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f9b64b}
+#budget[aria-pressed=false] span{background:#6fe0c5}
+#landscape .blocks{width:15px;height:14px;background:linear-gradient(to top, currentColor 0 100%) 0 bottom/4px 9px no-repeat,linear-gradient(currentColor,currentColor) 5.5px bottom/4px 14px no-repeat,linear-gradient(currentColor,currentColor) right bottom/4px 6px no-repeat}
+i.air{font:500 21px/10px "Segoe UI",sans-serif;transform:rotate(-8deg);margin-top:-4px}
+.bottom{bottom:24px}
+.bottom button{font-size:13px;padding:11px 17px}
+.bottom b{font:700 11px "Segoe UI";border:1px solid currentColor;border-radius:4px;padding:0 3px}
+.actions{position:absolute;right:24px;bottom:24px;flex-direction:column;gap:10px;align-items:flex-end}
+.actions .box{padding:4px;display:flex;align-items:center;gap:3px}
+.actions button{font-size:12px;padding:10px 13px}
+.actions .zoom{flex-direction:column}
+.actions .zoom button{font-size:22px;width:36px;height:36px;padding:0}
+#compass{position:relative;width:46px;height:46px;border-radius:50%;padding:0}
+#compass span{position:absolute;inset:0;font-size:10px;padding-top:1px}
+#compass span:before,#compass span:after{content:"";position:absolute;top:13px;left:17px;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #ff885c}
+#compass span:after{top:22px;transform:rotate(180deg);border-bottom-color:white}
+.panel{position:absolute;left:24px;bottom:24px;width:225px}
+.info{padding:15px 17px;margin-bottom:10px;font-size:12px}
+#kind{font-size:16px}
+#coord{margin-left:auto;font-family:Consolas,monospace}
+.row{gap:8px;justify-content:space-between;color:var(--muted);font-size:12px}
+.row strong,.row b{color:white;font-size:14px;font-variant-numeric:tabular-nums}
+.row+.row{margin-top:9px}
+.area{padding:13px 16px}
+#area{font-size:14px;font-weight:600;word-break:keep-all;text-wrap:balance}
+#extent{font-size:12px;color:var(--muted);margin-top:5px}
+#grid{padding:5px 10px;line-height:1.6;font-size:12px;border:1px solid var(--line)}
+#grid[aria-pressed=true]{color:#84f5d8;background:#265654}
+#flow{padding:16px 17px;position:absolute;top:91px;left:24px;width:242px}
+#flow h2{margin:0;font-size:15px}
+#flow select{padding:6px 6px;border:1px solid var(--line);background:#1c3949;font-size:13px}
+#flow input{width:100%;accent-color:#63e8ca;margin:9px 0 12px}
+#flow .ramp{height:6px;border-radius:4px;margin:10px 0 4px;background:linear-gradient(90deg,#1de5ff,#31f47e,#e9ff31,#ff9808,#ff3819)}
+.legend{font-size:11px;justify-content:space-between}
+#flow .row:first-child{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:13px}
+#pause{font-size:12px;padding:5px 9px;background:#ffffff18}
+#hideInfo{padding:0;width:20px;font-size:18px}
+#message{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:24px 33px;text-align:center;max-width:90vw}
+#notice{position:absolute;top:90px;left:50%;transform:translateX(-50%);padding:9px 14px;font-size:13px;max-width:90vw;pointer-events:none}
+dialog{max-width:min(425px,94vw);color:white;padding:22px 25px;font-size:13px;line-height:1.7}
+dialog::backdrop{background:#0421326b}
+dialog h2{font-size:18px;margin:0;color:#fff}
+dialog p{color:var(--muted)}
+dialog dl{display:grid;grid-template-columns:1fr 1.6fr;row-gap:6px}
+dialog dd{margin:0;font-weight:600}
+dialog button{padding:2px 9px;font-size:19px}
+@media(max-width:1020px){
+ .panel{left:14px;bottom:14px;width:194px}.actions{right:14px;bottom:14px}
+ .bottom{bottom:14px}.bottom button{padding:10px}.actions button{padding:10px}
+ #area{font-size:12px}#extent{font-size:11px}
+ .area,.info{padding:10px}#grid{padding:4px 6px}header{left:16px;right:16px;top:14px}
+ #flow{top:79px;left:14px;width:211px;padding:12px}
+}
+@media(max-width:785px){
+ .bottom{bottom:12px}.panel{bottom:74px;left:10px}.actions{right:10px;bottom:74px}
+ .brand{font-size:15px;gap:5px}.logo{transform:scale(.78)}.top button{padding:9px 11px;font-size:12px}
+ .tools button{padding:0 8px}.actions button{padding:7px 9px}.row+.row{margin-top:4px}
+ #flow{width:188px;top:72px;font-size:12px}.actions{gap:6px}
+}
+@media(max-width:590px){
+ header{left:12px;right:12px;top:10px}.top{top:53px}.panel{width:167px}
+ .bottom button{font-size:12px;padding:9px 10px}.actions .zoom{flex-direction:row}
+ .actions button{font-size:11px;padding:7px}.panel .area{padding:8px}
+ #grid{font-size:11px;padding:3px 5px}#extent{font-size:10px}#area{font-size:11px}
+ #flow{top:117px;padding:10px;left:10px}#notice{top:64px;white-space:nowrap}
+ #flow .row:first-child{padding-bottom:5px;margin-bottom:6px}#flow h2{font-size:13px}
+}
+@media(max-height:580px){
+ #flow{top:68px;width:173px;padding:9px}#flow input{margin:3px 0}.panel{bottom:12px}
+ .actions{bottom:12px}.actions .zoom{flex-direction:row}
+ .panel .area{display:none}#flow .row:first-child{padding-bottom:4px;margin-bottom:5px}
+ body.wind .info{display:none}
+}
+/*STORM_CSS*/
+/*DESIGN_CSS*/
+#windDiff{padding:8px;margin-top:10px;font-size:12px;width:100%;color:#8ff4dc;background:#143d47}
+#windDiff[aria-pressed=true]{background:#bcf5eb;color:#032f3a}
+#windKey{color:#c6dded;line-height:1.6;margin-top:6px;font-size:11px}#windKey b{color:#29ccff}#windKey em{color:#ff8247;font-style:normal;font-weight:bold}
+#grid[hidden]{display:none}
+
+/*CLIMATE_CSS*/
+/*AIR_CSS*/
+/*REGION_CSS*/
+/*METRO_CSS*/
+/*LAB_CSS*/
+</style>
+</head>
+<body>
+<main id="map" aria-label="해안 도시의 3차원 지도"></main>
+<header>
+ <div class="brand"><span class="logo"><i></i><i></i><i></i></span>ECO-NEXUS</div>
+ <div class="box segment top" aria-label="보기 모드">
+  <button id="landscape" data-abbr="전경" aria-pressed="true"><i class="blocks"></i>도시 전경</button>
+  <button id="editGreen" data-abbr="녹지" title="녹지를 직접 배치하기 (G)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17C-1 6 11 5 21 3c0 11-3 19-15 14Z M3 21 15 10"/></svg>녹지 설계</button>
+  <button id="labOpen" data-abbr="AI 배치">AI 배치</button>
+  <button id="flood" data-abbr="강우" aria-pressed="false"><i class="drop"></i>강우·침수</button>
+  <button id="region" data-abbr="광역" aria-pressed="false" title="광역 지형과 섬 전체에서 침수 분석">광역 침수</button>
+  <button id="wind" data-abbr="바람" aria-pressed="false"><i class="air">≋</i>바람길</button>
+  <button id="climate" data-abbr="온도" aria-pressed="false"><span aria-hidden="true">☀</span>온도·식생</button>
+  <button id="air" data-abbr="먼지" aria-pressed="false">미세먼지</button>
+ </div>
+ <div class="tools box"><button id="envOpen">환경 설정</button><button id="budget" title="화면 품질 전환" aria-pressed="false"><span></span><b>고화질</b></button><button id="help" title="사용법과 모형 정보">?</button></div>
+</header>
+<!--CLIMATE_HTML-->
+<!--AIR_HTML-->
+<!--LAB_HTML-->
+<!--REGION_HTML-->
+<section id="cityTravel" class="box" aria-label="도시 탐색">
+ <div id="cityStats"></div>
+ <div class="row">
+  <select id="district" aria-label="도시 시점">
+    <option value="panorama">도시 전경</option><option value="ferry">여객선 추적</option><option value="haven">항구와 바다</option><option value="metro">광역 전경</option>
+    <option value="core">실험 구역</option><option value="tower">중심 상업지</option>
+    <option value="bridge">하버 브리지</option><option value="shore">남부 수변</option>
+    <option value="west">서부 구도심</option><option value="east">동부 신도시</option>
+    <option value="road">교차로</option><option value="walk">횡단보도</option>
+  </select>
+  <button id="follow" aria-pressed="false">차량 추적</button>
+  <button id="stopCars" aria-pressed="false" title="교통·수면 일시정지" aria-label="교통·수면 일시정지">Ⅱ</button>
+ </div>
+</section>
+<section id="design" hidden aria-label="내 녹지 배치 편집">
+ <canvas id="paintSurface" width="1024" height="1024" aria-label="32×32 녹지 설계 격자" tabindex="0"></canvas>
+ <div class="box" id="designTools">
+  <div class="row"><h2>녹지 설계</h2><span id="editSize">20 m 격자</span></div>
+  <div class="row" id="scopeBar">
+    <select id="editScope" aria-label="녹지 배치 범위"><option value="core">중심 640 m</option><option value="region">광역 2.56 km</option><option value="city">섬 전체 10.24 km</option></select>
+    <button id="zoomOutEdit" aria-label="격자 축소">−</button><b id="editMagnify">1×</b><button id="zoomInEdit" aria-label="격자 확대">+</button>
+  </div>
+  <div class="row" id="greenStats"><strong id="greenArea">0 m²</strong><b id="greenCells">0칸</b></div>
+  <div id="greenMeter"><i></i></div>
+  <p id="areaNote"></p>
+  <div class="segment pencil">
+   <button id="drawGreen" aria-pressed="true">＋ 심기</button><button id="eraseGreen" aria-pressed="false">− 지우기</button>
+  </div>
+  <div class="row" id="brush"><span>붓 크기</span><div class="segment"><button data-brush="1" aria-pressed="true">1×1</button><button data-brush="3" aria-pressed="false">3×3</button><button data-brush="5" aria-pressed="false">5×5</button></div></div>
+  <div class="designRow"><button id="undoGreen" disabled title="Ctrl+Z">↶ 실행 취소</button><button id="redoGreen" disabled title="Ctrl+Y">↷ 다시 실행</button></div>
+  <div class="designRow" id="copyPlans"><button id="copyA">A 복사</button><button id="copyB">B 복사</button><button id="clearGreen">비우기</button></div>
+  <div id="studyPlans" hidden>
+     <div class="designRow"><button id="waterGreen" title="현재 범위에서 물가와 가까운 시가지부터 녹지로 바꿉니다">수변 우선</button><button id="denseGreen" title="현재 범위에서 건물이 밀집한 곳부터 녹지로 바꿉니다">밀집지 우선</button></div>
+   </div>
+   <div class="row" id="buildingPolicy"><label><input id="vacantOnly" type="checkbox">빈터에만 심기</label><span id="removedCount"></span></div>
+  <div class="mapLegend"><span>배치 가능</span><span>내 녹지</span><span>주거지</span></div>
+  <p id="designGuide">밝은 칸을 클릭하거나 끌어 녹지를 심으세요. 해당 칸의 건물은 사라집니다. 주거지·도로·하천은 고정됩니다.</p>
+  <p id="cellHint" role="status"></p>
+  <div class="designRow finish"><button id="exitDesign">취소</button><button id="applyDesign">내 배치 적용</button></div>
+ </div>
+</section>
+<section id="storm" hidden aria-label="강우 실험">
+ <div id="rainControls" class="box stormCard">
+  <div class="row"><h2>강우 실험</h2><span id="rainPhase" role="status">준비 중</span></div>
+  <div class="row"><label for="rainRate">시간당 강수량</label>
+    <div class="rateBox"><input type="number" id="rateNumber" min="0" max="200" step="0.1" value="120" aria-label="시간당 강수량 숫자 입력"> mm/h</div>
+  </div>
+  <input type="range" id="rainRate" min="0" max="200" step="0.1" value="120">
+  <div class="legend limits"><span>0</span><span>100</span><span>200</span></div>
+  <div class="row"><label for="rainMinutes">비 내리는 시간</label>
+   <select id="rainMinutes"><option value="10">10분</option><option value="15">15분</option><option value="30" selected>30분</option><option value="45">45분</option><option value="60">60분</option></select>
+  </div>
+  <div class="row">총 강수량 <strong id="totalRain">60 mm</strong></div>
+  <div class="row"><label for="drainage">우수관 통수능</label><select id="drainage"><option value="0">관로 없음</option><option value="20">20%</option><option value="50">50%</option><option value="100" selected>100% · 기본</option><option value="150">150%</option><option value="200">200%</option></select></div>
+  <div class="row"><label for="clogging">빗물받이 막힘</label><select id="clogging"><option value="0">0%</option><option value="25">25%</option><option value="50">50%</option><option value="75">75%</option><option value="100">100%</option></select></div>
+  <div class="row"><label for="greenEffect">녹지 효과</label><select id="greenEffect">
+   <option value="both">침투와 저항</option><option value="infiltration">침투만</option><option value="resistance">저항만</option>
+  </select></div>
+  <details id="moreWater"><summary>지표 경계와 증발</summary>
+  <div class="row"><label for="boundary">지표 경계</label><select id="boundary"><option value="open">개방</option><option value="closed">폐쇄</option></select></div>
+  <div class="row"><label for="evaporation">증발률</label><div class="rateBox"><input id="evaporation" type="number" step="0.1" min="0" max="1" value="0"> mm/h</div></div>
+  <p>지표 경계를 닫아도 우수관은 별도로 방류합니다.</p></details>
+  <div class="stormTime">
+   <div class="row"><strong id="stormClock">00:00</strong><span id="stormEnd"> / 60:00</span><span id="accRain"></span></div>
+   <input id="stormSeek" type="range" aria-label="실험 시각" min="0" max="3600" step="20" value="0">
+   <div class="legend"><span id="rainSpan">강우 30분</span><span>그친 뒤 30분</span></div>
+   <div class="stormButtons">
+    <button id="playStorm">시작</button>
+    <button id="rewind" title="처음으로 돌아가기" aria-label="처음으로">↺</button>
+    <select id="playSpeed" aria-label="재생 속도"><option value="30">30초/초</option><option value="60">1분/초</option><option value="120" selected>2분/초</option><option value="300">5분/초</option></select>
+   </div>
+  </div>
+  <div id="depthOptions">
+   <div class="row"><button id="depthMap" aria-pressed="false">수심 색상도</button><button id="pipeView" aria-pressed="false">배수망 보기</button></div>
+   <div id="pipeLegend" hidden><span>● 정상</span><span>● 80% 이상</span><span>● 역류</span></div>
+   <div id="depthLegend" hidden><div id="depthSwatches"></div><div class="legend"><span>0</span><span>1</span><span>5</span><span>10</span><span>30+</span><span>cm</span></div></div>
+  </div>
+  <p id="stormError" role="alert" hidden></p>
+ </div>
+ <div id="rainResults" class="box stormCard">
+  <div class="row"><h2>같은 시각의 침수 비교</h2><span id="liveTime"></span></div>
+  <p class="stormSub">기존 도시 구역 중 수심 5 cm 이상인 면적</p>
+  <div id="liveAreas"></div>
+  <div id="liveGreen"></div><div id="liveSewer"></div>
+  <button id="diffMap" aria-pressed="false" title="현재 시각에 수심 5 cm 기준을 넘거나 벗어난 위치를 표시합니다">원본과 침수 위치 비교</button>
+  <div id="diffKey" hidden><span id="diffPlus"></span><span id="diffMinus"></span></div>
+  <div id="liveDepthRow"><button class="row" id="findDeepest" disabled title="현재 배치에서 물이 가장 깊은 주거지로 이동"><span>⌖ 주거지 최대 수심</span><strong id="liveDepth">—</strong></button></div>
+  <button id="compareStorm" disabled>전체 결과 비교</button>
+ </div>
+ <div id="compactControls" class="box segment">
+   <button id="showRain" aria-pressed="true">강우 설정</button>
+   <button id="showResults" aria-pressed="false">침수 비교</button>
+   <button id="hideStorm" aria-label="패널 접기">×</button>
+ </div>
+</section>
+<dialog class="box" id="comparison">
+ <div class="row"><h2>녹지 배치별 침수 결과</h2><button id="closeComparison" aria-label="결과 닫기">×</button></div>
+ <p id="compareConditions"></p>
+ <select id="compareDetail" aria-label="결과표 항목"><option value="flood">침수 위치와 수심</option><option value="water">배수망과 물수지</option></select>
+ <div class="resultScroll">
+ <table class="resultsTable">
+  <thead><tr><th>실험 전체</th><th>원본</th><th>A 하천 주변형</th><th>B 분산형</th><th>내 배치</th></tr></thead>
+  <tbody id="compareRows"></tbody>
+ </table></div>
+ <p id="takeaway"></p>
+ <div class="row">
+  <select id="chartMetric" aria-label="그래프 지표">
+   <option value="urbanArea">도시 침수면적 (m²)</option>
+   <option value="homeMax">주거지 최대 수심 (cm)</option>
+   <option value="urbanWater">도시 지표수량 (m³)</option>
+   <option value="infiltration">누적 침투량 (m³)</option>
+   <option value="riverFlow">서쪽 하천 유량 (m³/s)</option>
+   <option value="greenPonding">새 녹지 물고임 (m²)</option>
+   <option value="remainingArea">남은 도시 침수 (m²)</option>
+   <option value="commonArea">공통 도시 침수 (m²)</option>
+   <option value="sewerFlow">관로 방류 (m³/s)</option>
+   <option value="pipeStorage">관내 저류 (m³)</option>
+   <option value="surcharge">누적 역류 (m³)</option>
+  </select>
+  <div id="chartLegend"></div>
+ </div>
+ <canvas id="stormPlot" role="img" aria-label="녹지 배치별 시간에 따른 침수 기록"></canvas>
+ <p class="footnote">도시 599칸 중 수심 5 cm 이상인 칸을 각 400 m²로 집계합니다. 최대 침수 시점에 새 녹지와 남은 시가지를 나눕니다. 공통 도시는 네 배치 모두에서 시가지로 남은 곳입니다.</p>
+ <p class="footnote" id="balance"></p>
+ <div class="row"><span class="footnote">합성 지형 · 교육용 근사 모형</span><button id="saveStorm">CSV 저장</button></div>
+</dialog>
+<section class="box" id="flow" hidden>
+ <div class="row"><h2>풍속 분포</h2><button id="pause">일시정지</button></div>
+ <div class="row"><label for="windScope">계산 범위</label>
+ <select id="windScope"><option value="core">중심 640 m</option><option value="region">광역 2.56 km</option><option value="city" selected>섬 전체 10.24 km</option></select></div>
+ <div class="row"><label for="direction">바람 진행 방향</label>
+ <select id="direction"><option value="0">서 → 동</option><option value="45">남서 → 북동</option><option value="90">남 → 북</option><option value="135">남동 → 북서</option><option value="180">동 → 서</option><option value="225">북동 → 남서</option><option value="270">북 → 남</option><option value="315">북서 → 남동</option></select></div>
+ <div class="row"><label for="speed">기준 풍속</label><strong id="speedValue">6 m/s</strong></div>
+ <input type="range" min="0" max="40" step="0.1" id="speed" value="6">
+ <div class="row"><span id="windMethod">지형 흐름 근사</span> <span>풍속 (m/s)</span></div>
+ <div class="ramp"></div><div class="legend"><span>0</span><span>3</span><span>6</span><span>9</span><span>12+</span></div>
+ <button id="windDiff" aria-pressed="false" hidden>원본과 풍속 차이</button>
+ <div id="windKey" hidden><b>■ 감소</b>　<em>■ 증가</em>　0.01 m/s 이상</div>
+ <div id="windProbe" role="status" hidden></div>
+</section>
+<section id="windResults" class="box" hidden>
+ <div class="row"><h2 id="windTitle">시가지 풍속 비교</h2><button id="foldWind" aria-expanded="true" aria-label="풍속 비교 접기 또는 펼치기">−</button></div>
+ <div id="windDetails">
+  <p id="sampleNote">주거지 지상 6 m · 공통 실외 지점</p>
+  <div class="windRow windHead"><span>배치</span><span>평균</span><span>상위 10% 경계</span></div>
+  <div id="windRows"></div>
+  <p id="windDelta" role="status">네 배치 계산 중…</p>
+  <p class="windFoot">단위 m/s · 바람 방향과 기준 풍속은 네 배치에 동일하게 적용됩니다.</p>
+  <button id="saveWind" disabled>풍속 CSV 저장</button>
+ </div>
+</section>
+<aside class="panel">
+ <div class="info box" hidden id="info">
+  <div class="row"><b id="kind"></b><span id="coord"></span><button id="hideInfo" aria-label="선택 해제">×</button></div>
+  <div class="row">표고<strong id="height"></strong></div>
+  <div class="row">불투수율<strong id="sealed"></strong></div>
+  <div class="row">침투계수<strong id="rate"></strong></div>
+  <div class="row" id="wetCell" hidden>현재 수심<strong id="cellDepth"></strong></div>
+  <div class="row" id="pipeCell" hidden>관로<strong id="pipeStats"></strong></div>
+  <div class="row" id="climateCell" hidden><span id="climateCellLabel"></span><strong id="climateCellValue"></strong></div>
+  <div id="pointReadings" hidden aria-label="선택한 곳의 배치별 수심 (cm)">
+   <span>원본<b></b></span><span>A<b></b></span><span>B<b></b></span><span>내 배치<b></b></span>
+  </div>
+ </div>
+ <div class="area box"><div class="row"><b id="area"></b><button id="grid" aria-pressed="false" title="원본 구역과 20 m 셀 표시">격자</button></div>
+ <div id="extent">실험 구역 640 × 640 m</div></div>
+</aside>
+<div class="segment bottom box" aria-label="녹지 배치">
+ <button data-mode="0" aria-pressed="false" title="1">원본</button>
+ <button data-mode="1" aria-pressed="true" title="2"><b>A</b>하천 주변형</button>
+ <button data-mode="2" aria-pressed="false" title="3"><b>B</b>분산형</button>
+ <button data-mode="3" aria-pressed="false" title="4">내 배치</button>
+</div>
+<nav class="actions">
+ <button class="box" id="compass" aria-label="북쪽 정렬" title="북쪽 정렬"><span>N</span></button>
+ <div class="box zoom"><button id="plus" aria-label="확대">+</button><button id="minus" aria-label="축소">−</button></div>
+ <div class="box"><button id="home" title="R">전체</button><button id="focus" title="F">주거지</button><button id="lowland" hidden>저지대</button><button id="topview" title="H">수직 보기</button></div>
+</nav>
+<dialog class="box" id="guide">
+ <div class="row"><h2>3D 도시환경 실험실</h2><button id="close" aria-label="닫기">×</button></div>
+ <p>같은 면적의 녹지를 물길 주변에 모으거나 도시 곳곳에 나누면 침수와 바람길이 어떻게 달라질까요? 같은 지형과 기상 조건에서 배치만 바꿔 비교해 보세요.</p>
+ <p>‘AI 배치’에서 세 가지 AI 안을 계산하세요. 예산 AI는 세 한도를 모두 적용하고, 예산 무시 AI는 철거와 면적만 제한합니다. 무제한 AI는 허용 필지 전체에서 세 한도 없이 시가지 최대 침수를 줄입니다. 작은 지도를 누르면 녹지로 이동합니다. 4번 자리는 확인 중인 안으로 바뀝니다. ‘AI 배치 → 내 배치 → 지도에 적용’으로 돌아갈 수 있습니다.</p>
+ <p>‘환경 설정’에서 관측값, 수종, 옥상·벽면 녹화율, 시각을 바꿔 보세요. ‘미세먼지’는 10분 동안 교통으로 더해지는 PM2.5 추정치입니다. 학교·지역의 실측 농도와 다를 수 있습니다.</p>
+ <dl><dt>회전 · 기울기</dt><dd>드래그</dd><dt>이동</dt><dd>우클릭 드래그 · WASD</dd>
+ <dt>확대 · 축소</dt><dd>휠 · 두 손가락</dd><dt>셀 정보</dt><dd>실험 구역 안을 클릭</dd>
+ <dt>원본 · A · B · 내 배치</dt><dd>1 · 2 · 3 · 4</dd><dt>전체 · 주거지 · 수직</dt><dd>R · F · H</dd>
+ <dt>강우·침수 / 바람길</dt><dd>T / V</dd><dt>재생 · 일시정지</dt><dd>스페이스</dd></dl>
+ <p>‘격자’를 누르면 첨부 합성 지형을 사용한 640 × 640 m 구역이 보입니다. A와 B는 각각 도시 160셀을 녹지로 바꿉니다. 건물과 구역 바깥의 섬·산지·항만은 가상으로 구성했습니다.</p>
+ <p>‘녹지 설계’ 또는 G로 편집을 시작하세요. 중심·광역은 20 m, 섬 외곽은 80 m 격자입니다. ‘내 배치 적용’을 누르면 현재 브라우저에 저장됩니다. 처음에는 원본과 같습니다. A·B를 복사할 수도 있습니다. 녹지를 심으면 해당 칸의 건물이 사라집니다. 건물 수를 유지하려면 빈 배치에서 ‘빈터에만 심기’를 켜세요. 이미 심은 칸은 유지됩니다.</p>
+ <p>‘강우·침수’에서 비의 세기와 지속 시간을 바꾸면 네 배치를 함께 계산합니다. 시간이 지나며 물이 땅으로 스며들고 낮은 곳으로 흐릅니다. 비가 멎은 뒤에도 30분간 관찰합니다. ‘전체 결과 비교’에서 최대 침수면적과 주거지 수심을 확인하세요.</p>
+ <p>‘주거지 최대 수심’을 누르면 그 시각에 선택한 배치에서 물이 가장 깊은 주거지를 표시합니다. 지도에서 원하는 셀을 눌러 네 배치의 수심을 비교하세요. 일반 화면의 밝은 줄은 물이 흐르는 방향을 보여줍니다. 수심 색상도의 진한 파랑·보라·분홍은 5 cm 이상입니다.</p>
+ <p>‘녹지 효과’에서 침투만 높이거나 지표의 흐름 저항만 키워 같은 비를 비교하세요. 저항이 커지면 물이 천천히 빠져 일부 칸에 오래 고일 수 있습니다. 새 녹지의 물 고임과 주거지 침수는 ‘전체 결과 비교’에서 따로 확인할 수 있습니다. 광역 침수에는 두 효과를 모두 적용합니다.</p>
+ <p>중심부 도로의 빗물받이 95개와 지하 우수관을 연결했습니다. ‘배수망 보기’에서 관내 채움률과 역류를 확인하세요. 지표는 서쪽 하천과 내리막으로 물이 빠집니다. 지표 경계를 닫아도 관로는 따로 방류합니다. 이전 모형을 재현하려면 통수능에서 ‘관로 없음’을 선택하세요.</p>
+ <p>‘광역 침수’는 전체 128×128 원본 지형을 별도로 계산합니다. ‘섬 전체’로 바꾸면 10.24 km 범위를 80 m 격자로 집계합니다. 녹지 설계의 범위도 바꿀 수 있습니다. 광역 관망은 도로와 시가지 피복을 바탕으로 생성합니다. 건물과 도로가 추가된 곳에는 해당 피복을 반영하며, 섬 외곽은 합성 지형입니다. 외부 유입·조석·토양 포화·개별 건물 벽과 하수관의 압력파는 생략했습니다.</p>
+ <p>‘도시 전경’의 왼쪽 시점 목록에서 ‘여객선 추적’, ‘횡단보도’, ‘광역 전경’을 선택해 보세요. 교차로에 가까이 가면 보행 신호가 바뀌고 차량이 교차로를 비운 뒤 사람이 건넙니다. 선박과 파도의 움직임은 교통과 함께 멈출 수 있습니다. ‘차량 추적’은 주행 중인 차량을 따라갑니다. 화면을 드래그하거나 버튼을 다시 누르면 추적이 끝납니다. 교통은 실제 시간 기준으로 움직이며, 침수 구역의 차량은 수심에 따라 감속합니다.</p>
+ <p>바람길과 온도·식생의 계산 범위를 선택하세요. 섬 전체는 80 m, 광역은 20 m 격자입니다. 광역 바람은 지형과 건물, 수목에 따른 지상 약 10 m의 수평 흐름을 근사합니다. 중심 640 m는 입체 유선과 주거지의 지상 약 6 m 풍속을 보여 줍니다. 난류와 열 효과를 생략했으며 실제 관측으로 검증하기 전의 교육용 모형입니다.</p>
+ <p>주거지 지상 약 6 m의 공통 실외 지점에서 수평 풍속을 비교합니다. 상위 10% 경계는 전체 측정값의 90번째 백분위수입니다. 실험 구역 전체와 사방 20 m를 포함해 계산합니다. 아주 작은 차이는 계산 오차 범위일 수 있습니다.</p>
+ <p>광역 녹지 설계의 ‘수변 우선’과 ‘밀집지 우선’은 현재 범위의 초안을 같은 면적의 두 예시 중 하나로 바꿉니다. 각각 적용한 뒤 네 배치의 CSV를 저장해 비교하세요. 기존 배치를 유지하려면 취소를 누르세요.</p>
+ <p>‘온도·식생’에서 강우의 침투량을 토양 수분에 더한 뒤 같은 일사량과 시간에서 지표 온도와 식생 적합도를 비교할 수 있습니다. 적합도는 빛·온도·수분으로 계산한 점수입니다.</p>
+ <p>화면이 느릴 때 상단의 고화질 버튼을 눌러 가벼운 모드로 바꿀 수 있습니다.</p>
+</dialog>
+<div id="notice" hidden class="box" role="status"></div>
+<div class="box" id="message">해안 도시를 구성하고 있습니다.</div>
+<!--
+Three.js
+Copyright 2010-2023 Three.js Authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+-->
+<script>/*THREE*/</script>
+<script>
+const cells = /*CELLS*/;
+const surface = /*MESH*/;
+/*VIEWER*/
+</script>
+</body>
+</html>

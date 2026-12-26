@@ -1,0 +1,75 @@
+<section class="box" id="rgPanel" aria-label="광역 침수 분석" hidden>
+  <div class="row">
+    <h2>광역 침수 <span id="rgLayout"></span></h2>
+    <button id="editRegion">녹지 편집</button>
+    <button id="rgFold" aria-expanded="true" aria-controls="rgContent">접기</button>
+  </div>
+  <div id="rgContent">
+    <div class="row"><label for="rgScope">계산 범위</label>
+      <select id="rgScope"><option value="region">광역 2.56 km</option><option value="city">섬 전체 10.24 km</option></select>
+    </div>
+    <p id="rgGrid"></p>
+    <div class="row rgButtons">
+      <button id="rgPipes" aria-pressed="false">배수망 보기</button>
+      <button id="rgDiff" aria-pressed="false">수심 차이</button>
+    </div>
+    <div id="rgPipeKey" hidden>
+      <p><b>● 유입구</b>　<i>● 관내 가득 참</i>　<em>● 넘침</em><br>노란 점은 하천·바다 방류구입니다.</p>
+    </div>
+    <p id="rgPoint">지도에서 지점을 선택해 수심을 확인하세요.</p>
+    <div class="row"><label for="rgRain">강우 강도</label><strong id="rgRate"></strong></div>
+    <input type="range" id="rgRain" min="0" max="200" step="0.1" value="120">
+    <div class="row">
+      <label for="rgMinutes">강우 시간</label>
+      <select id="rgMinutes">
+        <option value="10">10분</option><option value="15">15분</option>
+        <option value="30" selected>30분</option><option value="45">45분</option><option value="60">60분</option>
+      </select>
+    </div>
+    <details>
+      <summary>배수 및 증발 설정</summary>
+      <div class="row"><label for="rgDrainage">관거 통수능 (%)</label><input type="number" id="rgDrainage" min="0" max="200" value="100"></div>
+      <div class="row"><label for="rgClogging">빗물받이 막힘률 (%)</label><input type="number" id="rgClogging" min="0" max="100" value="0"></div>
+      <div class="row"><label for="rgEvap">증발률 (mm/h)</label><input type="number" id="rgEvap" min="0" max="1" step="0.1" value="0"></div>
+      <div class="row"><label for="rgBoundary">외곽·해안</label><select id="rgBoundary"><option value="open">유출 허용</option><option value="closed">차단</option></select></div>
+      <div class="row"><label for="rgEffect">녹지 효과</label><select id="rgEffect">
+        <option value="both">침투·저항</option><option value="infiltration">침투만</option>
+        <option value="resistance">저항만</option>
+      </select></div>
+      <p id="rgNetwork"></p>
+      <p>도시와 도로의 빗물을 하천 또는 바다로 보냅니다. 외곽·해안 차단은 지표 유출에만 적용됩니다. 유입구 막힘과 관거 통수능은 따로 조절합니다.</p>
+    </details>
+    <div class="row rgDivider"><strong id="rgTime"></strong><span id="rgProgress" role="status"></span></div>
+    <input id="rgSeek" type="range" min="0" max="60" step="1" value="30" aria-label="광역 실험 경과 시간">
+    <div class="row rgButtons">
+      <button id="rgPlay">재생</button><button id="rgRainEnd">강우 끝</button><button id="rgPeak">육지 최대</button>
+    </div>
+    <div class="row rgDivider">
+      <label for="rgThreshold">침수 기준</label>
+      <select id="rgThreshold">
+        <option value="1">1 cm 이상</option><option value="5" selected>5 cm 이상</option>
+        <option value="10">10 cm 이상</option><option value="30">30 cm 이상</option>
+      </select>
+    </div>
+    <div id="rgDepthKey">
+      <div id="rgRamp"></div>
+      <div class="row rgLegend"><span>1</span><span>5</span><span>10</span><span>30</span><span>60+ cm</span></div>
+    </div>
+    <p id="rgDiffKey" hidden><b>■ 수심 감소</b>　<em>■ 수심 증가</em>　0.1 cm 이상</p>
+    <div class="row"><span>원본 육지 침수</span><strong id="rgBefore">—</strong></div>
+    <div class="row"><span>육지 침수면적</span><strong id="rgLand">—</strong></div>
+    <div class="row"><span>그중 기존 도시</span><strong id="rgUrban">—</strong></div>
+    <div class="row"><span>원본과 면적 차이</span><strong id="rgDelta">—</strong></div>
+    <div class="row"><span>육지 최대 면적</span><strong id="rgLargest">—</strong></div>
+    <div class="row"><button id="rgUrbanPeak" disabled title="기존 시가지 침수면적이 최대일 때로 이동">시가지 최대 ↗</button><strong id="rgUrbanMax">—</strong></div>
+    <p id="rgCompare"></p>
+    <div class="row rgDivider"><span>누적 관거 유입</span><strong id="rgCaptured">—</strong></div>
+    <div class="row"><span>관내 저류</span><strong id="rgStored">—</strong></div>
+    <div class="row"><span>누적 지표 역류</span><strong id="rgSpill">—</strong></div>
+    <div class="row"><span>누적 관거 방류</span><strong id="rgSewer">—</strong></div>
+    <p id="rgSplit"></p>
+    <div class="row"><span>누적 해안 유출</span><strong id="rgSea">—</strong></div>
+    <div class="row rgDivider rgButtons"><button id="rgSave" disabled>시간별 CSV</button><button id="rgNodes" disabled>관망 CSV</button></div>
+    <p>1분 간격 · 강우 후 30분까지 관찰합니다. 침수면적은 하천과 바다를 제외합니다. 해안 유출에는 바다로 나간 관거 방류가 포함됩니다.</p>
+  </div>
+</section>

@@ -1,0 +1,31 @@
+.editing #airPanel{display:none!important}
+#airPanel{position:absolute;left:16px;top:86px;width:275px;max-width:calc(100vw - 28px);max-height:calc(100dvh - 190px);z-index:4;overflow:auto;scrollbar-width:thin;background:#081e30f2;padding:14px 15px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+#airPanel h2{font-size:15px;margin:0;color:white}
+#airPanel h2 span{font-size:12px;color:var(--tint)}
+#airPanel .row{gap:5px;margin-top:7px}
+#airPanel>.row{margin-top:0}
+#airPanel button,#airPanel select{font-size:12px;border-radius:7px;color:#f1f9fc;border:1px solid var(--line);background:#173b4d;padding:5px 7px}
+#airPanel button:hover{background:#23556a}
+#airPanel button:disabled,#airPanel input:disabled{opacity:.56;cursor:default}
+#airPanel button[aria-pressed=true]{background:#235c57;color:#bcfff0;border-color:var(--tint)}
+#airPanel strong{font-size:13px}
+#airPanel .airModes button{flex:1}
+#airPanel p{font-size:11.5px;line-height:1.5;margin:8px 0;word-break:keep-all}
+#airPanel .airLine{border-top:1px solid var(--line);padding-top:8px}
+#airRamp{height:6px;border-radius:4px;margin-top:10px}
+#airPanel #airScale{font-size:10.5px;margin:4px 0}
+#airPanel #airPoint{padding:8px 9px;color:#dcf4ff;background:#b8eaff10;border-radius:7px;white-space:pre-line}
+#airPanel .airValues{display:grid;grid-template-columns:1.28fr .87fr .87fr;gap:4px;font-size:11px;text-align:right;padding:2px 7px;width:100%}
+#airPanel .airValues span:first-child{text-align:left}
+#airPanel #airRows button{background:#c5e9ff0b;border-color:transparent;padding:5px 6px;font-size:12px;margin-top:3px}
+#airPanel #airRows button[aria-pressed=true]{background:#c4e8ff20;color:var(--tint);border-color:#75e9ca55}
+#airPanel #airRows button:hover{background:#c4e8ff31}
+#airSummary{color:#aff4db}
+#airPanel input[type=range]{display:block;accent-color:var(--tint);width:100%;margin:6px 0 8px;cursor:pointer}
+#airPanel #airSave{background:var(--tint);color:#12383a}
+#airPanel #airUseRain,#airPanel #airFold{font-size:11px;padding:4px 6px}
+#airPanel summary{cursor:pointer;color:#a4d5ef;font-weight:600}
+@media(max-width:810px){#airPanel{top:115px;left:10px;width:245px;max-height:calc(100dvh - 249px);padding:11px 12px}
+#airPanel .row{margin-top:5px}#airPanel input[type=range]{margin:4px 0}#airPanel .airValues{font-size:11px}}
+@media(max-height:580px){#airPanel{top:72px;max-height:calc(100dvh - 155px)}}
+@media(max-width:590px) and (max-height:580px){#airPanel{top:113px;max-height:calc(100dvh - 195px)}}

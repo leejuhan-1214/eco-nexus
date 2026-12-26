@@ -1,0 +1,79 @@
+<dialog class="box" id="lab" aria-labelledby="labTitle">
+ <div class="labHead">
+  <div><div class="labKicker">ECO-NEXUS　/　섬 전체 10.24 km</div><h2 id="labTitle">녹지 배치 비교</h2></div>
+  <button id="labClose" aria-label="닫기">×</button>
+ </div>
+ <div class="labTabs"><button data-lab="Plans" aria-pressed="true">AI 배치</button><button data-lab="Env">녹화·일조</button><button data-lab="Weather">기상청 자료</button></div>
+ <section id="labPlans">
+  <div class="labGrid labFour">
+   <label>예산 (억 원)<input id="labBudget" type="number" value="80" min="0" max="1000000" step="0.01"></label>
+   <label>최대 철거 (동)<input id="labMax" type="number" value="50" min="0" max="100000"></label>
+   <label>지상 한도 (ha)<input id="labArea" type="number" value="20" min="0" max="2000" step="0.01"></label>
+   <label>우선 목표<select id="labGoal"><option value="balanced">균형</option><option value="water" selected>침수 면적 최소</option><option value="heat">열섬 완화</option><option value="wind">바람길</option><option value="air">초미세먼지</option></select></label>
+  </div>
+  <div class="searchControls"><label>침수 기준<select id="labLevel"><option value="1">1 cm</option><option value="5" selected>5 cm</option><option value="10">10 cm</option><option value="30">30 cm</option></select></label>
+    <label>조건별 탐색<select id="labRounds"><option value="4">빠르게 · 4회</option><option value="8" selected>표준 · 8회</option><option value="16">정밀 · 16회</option></select></label>
+   </div>
+  <p class="labNote" id="labRule">예산 무시 AI에는 철거와 면적 한도가 적용됩니다. <b>무제한 AI</b>는 세 한도를 모두 풀고 침수 면적을 최소화합니다.</p>
+  <details><summary>가정 단가 및 예산 계산</summary>
+   <div class="labGrid labFour">
+    <label>지상 (만원/m²)<input id="labGround" type="number" value="5" min="0" max="1000" step=".01"></label>
+    <label>철거 (만원/동)<input id="labDemolition" type="number" value="5000" min="0" max="1000000"></label>
+    <label>옥상 (만원/m²)<input id="labTop" type="number" value="12" min="0" max="1000" step=".01"></label>
+    <label>벽면 (만원/m²)<input id="labFace" type="number" value="15" min="0" max="1000" step=".01"></label>
+   </div>
+   <p class="labNote">실험용 단가입니다. 지상 단가의 45%는 수종·수고·밀도에 따라 달라집니다. 남은 건물의 옥상·벽면 녹화비가 예산의 절반을 넘으면 예산 AI에서 두 비율을 함께 낮춥니다. 지상 한도가 0이면 예산 전액까지 허용합니다. 토지 매입·유지비는 제외합니다.</p>
+  </details>
+  <p id="labConditions" class="labNote"></p>
+  <div class="labLine"><button class="labAction" id="labRun">AI 후보 시뮬레이션</button><button id="labCancel" hidden>계산 중단</button><button id="labSave" disabled>비교 CSV</button><button id="labMatch" disabled>내 면적에 맞추기</button><button id="labPaint">직접 그리기 ↗</button></div>
+  <progress id="labProgress" value="0" max="4" hidden></progress>
+  <p id="labStatus" role="status"></p>
+  <div id="labFinding" hidden></div>
+  <details id="labTrials" hidden>
+   <summary id="labTrialSummary">후보별 기록</summary>
+   <div class="labLine"><button id="labHistory">전체 후보 CSV</button><span class="labNote">★ 최종 선택　·　↺ 동일 배치 결과 재사용</span></div>
+   <div class="trialScroll"><table><thead><tr><th>조건</th><th>생성 방식</th><th>억 원</th><th>철거</th><th>시가지 최대 m²</th><th>원본 대비</th><th>최대 m³</th></tr></thead><tbody id="labTrialRows"></tbody></table></div>
+  </details>
+  <div class="labWrap">
+   <table id="labTable"><thead><tr><th>공통 지표</th><th>원본</th><th>내 배치</th><th>예산 AI</th><th>예산 무시 AI</th><th>무제한 AI</th></tr></thead><tbody></tbody></table>
+  </div>
+  <div id="labDifference"></div>
+  <details id="labTimeline" hidden><summary>시간별 시가지 침수와 위치 변화</summary>
+    <canvas id="labCurve" width="1450" height="328"></canvas>
+    <input type="range" id="labMinute" min="0" max="60" value="30" aria-label="시가지 침수 비교 시각">
+    <div id="labReadout"></div>
+    <p id="labWhen" class="labNote"></p>
+  </details>
+  <p class="labNote">무제한 AI는 강우 중과 종료 후 30분의 수심 변화를 추적해 유입 경로와 침수 경계 주변을 재배치합니다. 무제한 안은 남은 건물의 옥상·벽면 녹화율을 설정대로 적용합니다. 도로·수역·보호 구역은 유지하고 철거 전 시가지 전체를 매분 측정합니다. 최대 침수 면적이 같으면 누적 침수 면적×시간, 최대 지표수량 순으로 비교합니다. 모든 후보는 침수·온도·바람·먼지 모형으로 검증하며, 결과는 탐색한 후보 중 최선입니다.</p>
+  <details><summary>분석 기준과 지도 읽는 법</summary><p class="labNote">초록은 추가 녹지, 파랑은 침수 해소, 주황은 새 침수입니다. 색점은 위치를 나타내며 면적과 비례하지 않습니다. 작은 지도에서 녹지 위치로 이동하거나 열 아래 버튼으로 현재 시점에 배치를 적용하세요. AI 결과는 이 창에서만 보존합니다. 원본은 추가 녹화가 없습니다. 지상 필지는 중심부 20 m, 외곽 80 m입니다. 모든 안은 동일한 80 m 격자에서 평가합니다. 침수는 비가 그친 뒤 30분까지 1분마다 선택한 기준 수심 이상인 면적의 최댓값입니다. 기온과 토양 수분을 고정해 별도 열 실험을 하고, 동일한 차량 위치에서 교통 기여분을 10분간 계산합니다. 지표 온도·풍속·먼지는 기존 시가지에서 평균합니다.</p></details>
+ </section>
+ <section id="labEnv" hidden>
+  <h3>내 배치와 AI 녹지</h3>
+  <div class="labGrid labThree">
+   <label>수종<select id="labSpecies"><option value="broadleaf">활엽수</option><option value="pine">침엽수</option><option value="shrub">관목</option></select></label>
+   <label>수고 (m)<input type="number" id="labHeight" min="1" max="35" step=".1"></label>
+   <label>식재 밀도 (배)<input id="labDensity" type="number" min=".25" max="2" step=".05"></label>
+  </div>
+  <div class="labGrid">
+   <label>옥상 녹화 (%)<input id="labRoof" type="number" min="0" max="100" step=".01"></label>
+   <label>벽면 녹화 (%)<input id="labWall" type="number" min="0" max="100" step=".01"></label>
+  </div>
+  <p class="labNote">철거하지 않은 건물 전체에 적용합니다. 녹화한 옥상은 강우 첫 12 mm까지 저장한다고 가정합니다. 관목은 최대 3.5 m입니다.</p>
+  <h3>기상과 햇빛</h3>
+  <div class="labGrid labThree">
+   <label>시각 (시)<input id="labHour" type="number" min="0" max="23.75" step=".25"></label>
+   <label>연중 일수<input id="labDay" type="number" min="1" max="366"></label>
+   <label>위도 (°)<input id="labLat" type="number" min="-90" max="90" step="any"></label>
+   <label>기온 (°C)<input id="labAir" type="number" min="-60" max="60" step=".1"></label>
+   <label>구름 (%)<input id="labCloud" type="number" min="0" max="100"></label>
+   <label>일사량<select id="labSun"><option value="auto">태양 고도·구름 연동</option><option value="manual">온도 탭 설정값</option></select></label>
+   <label>강우 (mm/h)<input id="labRain" type="number" min="0" max="200" step=".1"></label>
+   <label>강우 시간 (분)<select id="labDuration"></select></label>
+   <label>바람 (m/s)<input id="labSpeed" type="number" min="0" max="40" step=".1"></label>
+  </div>
+  <div class="labLine"><label>진행 방향 <select id="labBearing"></select></label><button data-hour="6">아침</button><button data-hour="14">낮</button><button data-hour="18.5">노을</button><button data-hour="22">밤</button></div>
+  <p class="labNote">시각은 현지 태양시 근사입니다. 도시 전경에서는 시간대별 빛과 그림자가 바뀝니다. 분석 화면은 지도를 읽기 쉽게 조명을 유지합니다. 설정을 적용하면 이전 AI 결과가 초기화됩니다.</p>
+  <div class="labLine"><button id="labApply" class="labAction">설정 적용</button><button id="labThen">적용 후 AI 배치</button></div>
+ </section>
+ <section id="labWeather" hidden><!--WEATHER_HTML--><p id="labObservation" role="status"></p></section>
+</dialog>
